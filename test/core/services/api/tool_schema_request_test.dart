@@ -513,10 +513,9 @@ Map<String, dynamic> _providerTextResponse(String transport) {
   }
 }
 
-void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('production catalog is namespaced and video schemas stay deferred', () {
+test('production catalog is namespaced and video schemas stay deferred', () {
     final session = _productionCatalogSession();
     final deferredNames = session.deferredToolIndex
         .map((entry) => entry['exposedName'] as String)
@@ -731,6 +730,5 @@ void main() {
       'Registry parity query override.',
     );
   });
-}
 
 }
