@@ -107,7 +107,7 @@ void main() {
       );
     });
 
-    test('toolset selection excludes unrelated deferred metadata', {
+    test('toolset selection excludes unrelated deferred metadata', () {
       final builder = ToolRegistryBuilder()
         ..registerToolset(const ToolsetDescriptor(id: 'core', title: 'Core', enabledByDefault: true))
         ..registerToolset(const ToolsetDescriptor(id: 'browser', title: 'Browser'))
