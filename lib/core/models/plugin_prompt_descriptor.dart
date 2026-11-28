@@ -74,7 +74,7 @@ final class PluginPromptDescriptor {
         warning: 'invalid_utf8_in_frontmatter_header',
       );
     }
-    return parseHeader(
+    return PluginPromptDescriptor.parseHeader(
       kind: kind,
       fallbackName: fallbackName,
       header: header,
