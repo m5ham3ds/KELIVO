@@ -9,36 +9,29 @@
 - **التقرير الملزم:** [ANDROID-APK-IN-PLACE-UPDATE-FAILURE-REPORT-AR.md](ANDROID-APK-IN-PLACE-UPDATE-FAILURE-REPORT-AR.md)
 - **الحالة:** السبب مؤكد؛ الإصلاح لم يُنفّذ بعد؛ جميع معايير القبول في التقرير مطلوبة قبل إغلاق المشكلة.
 
-## أحدث بناء ناجح — CI #227
+## أحدث بناء ناجح — CI #233
 
-[GitHub Actions #227](https://github.com/m5ham3ds/KELIVO/actions/runs/46109278842) اكتمل بنجاح على `main` commit `fc5f432b9f9251cd86b8d78fe4ae5860946b3434` بتاريخ 28 نوفمبر 2026.
+[GitHub Actions #233](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429) اكتمل بنجاح على `main` commit `9d266e333455182c6556516e0ddf30b39268c1ca` بتاريخ 28 نوفمبر 2026.
 
-- وظيفة البناء ووظيفة نشر التقرير: نجاح كامل.
-- Android-only وRelease-hardening audit وFlutter 3.47.6 وFlutter Analyze: نجاح.
-- Environment install lifecycle: نجاح.
-- Phase 14A progressive Skill discovery: 34 اختباراً ناجحاً.
-- Phase 14B Plugin manifest/component registry: 9 اختبارات ناجحة.
-- Phase 14E.2 turn-scoped Tool Registry gateway: نجاح.
-- Gemini schema وProvider OAuth وPhase 14C.4 Remote Skills: نجاح.
-- Phase 13Q/14D Skill-owned MCP وSTDIO الحقيقي: نجاح.
-- اختبارات الحزم المحلية الخمس: نجاح.
-- Android JVM/Robolectric: نجاح.
-- Phase 13P Android Emulator E2E: نجاح.
-- بناء APK ARM64 وفحص ABI وSHA-256 ورفع APK: نجاح.
-- نشر تقرير Markdown والسجلات: نجاح.
+- وظيفة Android audit/build: **42/42 خطوة ناجحة**.
+- وظيفة جمع السجلات وتقرير البناء: **9/9 خطوات ناجحة**.
+- Flutter Analyze والتوطين وEnvironment lifecycle وPhase 14A/14B/14E: نجاح.
+- Gemini/OAuth و14C.4 Remote Skills و13Q/14D real STDIO والحزم المحلية: نجاح.
+- Android JVM/Robolectric وPhase 13P Android Emulator E2E: نجاح.
+- ARM64 APK build وفحص ABI وSHA-256 ورفع APK: نجاح.
 
-**APK — CI #208**
-- الحجم: 41,943,583 bytes.
+**APK — CI #233**
+- الحجم الفعلي: 41,951,527 bytes.
 - ABI: `arm64-v8a` فقط.
-- SHA-256: `29fa1b9db0223dd0b9c6d8f170af3b86f6d44f2f5dd88a992843bd09f907f6fa`.
-- APK Artifact ID: `15167472926`.
-- Build report Artifact ID: `15167378117`.
-- Raw diagnostics Artifact ID: `15167717401`.
-- [APK ARM64](https://github.com/m5ham3ds/KELIVO/actions/runs/45926843283/artifacts/15167472926).
-- [Build report](https://github.com/m5ham3ds/KELIVO/actions/runs/45926843283/artifacts/15167378117).
-- [Raw diagnostics](https://github.com/m5ham3ds/KELIVO/actions/runs/45926843283/artifacts/15167717401).
+- SHA-256: `37bfb347c75d7298bca4f872d4affcfe1970a80473a8d21e67602ca4448dee3c`.
+- APK Artifact ID: `15278179763`.
+- Build report Artifact ID: `15277899411`.
+- Raw diagnostics Artifact ID: `15279065608`.
+- [APK ARM64](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429/artifacts/15278179763).
+- [Build report](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429/artifacts/15277899411).
+- [Raw diagnostics](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429/artifacts/15279065608).
 
-**حدود التحقق:** لا يشغّل هذا الـworkflow كامل Flutter root unit/widget suite ولا جميع runners التاريخية لـ13E–13O. محاكي Android لا يثبت Force Stop على هاتف فعلي أو عزل PRoot على مستوى Kernel. عند غياب `android/key.properties` يستخدم CI debug signing fallback؛ هذا APK للاختبار وليس مفتاح نشر متجر.
+**حدود التحقق:** لا يشغّل الـworkflow كامل Flutter root unit/widget suite ولا جميع runners التاريخية لـ13E–13O. محاكي Android لا يثبت Force Stop على هاتف فعلي أو عزل PRoot على مستوى Kernel. عند غياب `android/key.properties` يستخدم CI debug signing fallback؛ هذا APK للاختبار وليس مفتاح نشر متجر.
 
 ## الحالة الحالية للمراحل
 
@@ -46,28 +39,29 @@
 - **Phase 14E.1:** اختبارات Registry/Toolsets الأساسية اجتازت CI #206.
 - **Phase 14E.2:** تكامل جلسة Registry مع دورة المحادثة وGateway اجتاز CI #208.
 - **Phase 14E — assistant Toolsets:** اختيار Toolsets على مستوى المساعد، واجهة Local Tools، والحفظ والنسخ اجتازت CI #227؛ كما نجحت جميع بوابات Android JVM والمحاكي وبناء ARM64.
-- **Phase 14E — conversation Toolset binding:** أضيف ربط محادثة يضيّق قائمة المساعد ولا يوسّعها؛ هذا التغيير ينتظر CI بعد دمجه.
-- **Phase 14E بالكامل ما زالت قيد التنفيذ**؛ يتبقى تكافؤ الأدوات الأصلية/المزوّدين، والتعريض المؤجل/المخفي على المسار الفعلي، وحدود الميزانيات.
-- **Phase 14F–14H:** لم تبدأ.
+- **Phase 14E بالكامل مقبولة:** جميع بوابات Registry/Toolsets/provider parity وconversation binding وAndroid JVM/Robolectric وEmulator وARM64 اجتازت CI #233. البيانات غير الصالحة في conversation binding تفشل مغلقاً إلى core-only.
+- **Phase 14F بدأت:** أول شريحة هي تحليل YAML Frontmatter لملفات Plugin Agents/Commands مع حفظ metadata فقط، دون تنفيذ prompt body أو تشغيل hooks أو منح tools.
+- **Phase 14G–14H:** لم تبدأ.
 - **Phase 13P:** Android Emulator E2E ناجح في CI #208؛ لا يعني اختبار Force Stop على هاتف المستخدم.
 - **Phase 13Q:** Backend/lifecycle مقبولة في CI #199، ودليل STDIO الحقيقي والعدائي اجتاز CI #204 وأعيد التحقق في #208؛ لا يُستنتج اكتمال UX الموافقة المرئية من اختبارات Backend.
 - **Phase 13R:** Environment lifecycle وRobolectric ومحاكي Android وبناء ARM64 اجتازت #208؛ اختبار دورة الحياة على هاتف Android فعلي لا يزال مطلوباً.
 - **Phase 13A–13D و13E–13O:** تُحترم حالة كل تقرير قبول؛ نجاح Analyze أو بناء CI الحالي لا يمنح قبولاً رجعياً لاختبارات تاريخية لم يشغّلها الـworkflow.
 - **Phases 03–12:** التنفيذ المصدري موجود بدرجات متفاوتة؛ بوابات القبول العملية المحددة في الخطة الرئيسية ما زالت مفتوحة، خصوصاً Render ومزودي الفيديو والجودة والأمان على Android ARM64.
 
-## الحالة النشطة — Phase 14E
+## المرحلة النشطة — Phase 14F
 
-التقرير التفصيلي: [PHASE-14E-IMPLEMENTATION-STATUS-AR.md](PHASE-14E-IMPLEMENTATION-STATUS-AR.md).
+التقرير التفصيلي: [PHASE-14F-AGENTS-COMMANDS-HOOKS-IMPLEMENTATION-STATUS-AR.md](PHASE-14F-AGENTS-COMMANDS-HOOKS-IMPLEMENTATION-STATUS-AR.md).
 
-- 14E.1: [CI #206](https://github.com/m5ham3ds/KELIVO/actions/runs/45915687173).
-- 14E.2: [CI #208](https://github.com/m5ham3ds/KELIVO/actions/runs/45926843283).
-- assistant Toolsets: [CI #227](https://github.com/m5ham3ds/KELIVO/actions/runs/46109278842)، نجاح 42/42 خطوة.
-- conversation Toolset binding: التغيير الحالي مضاف إلى `main` وينتظر نتيجة بوابة CI.
-- لا تُعلن Phase 14E مقبولة بالكامل ولا تبدأ 14F قبل إغلاق parity والتعريض المؤجل والميزانيات.
+- Phase 14E: مقبولة عبر [CI #233](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429).
+- Parser slice: تحليل محدود للـYAML Frontmatter في `agents/*.md` و`commands/*.md` وتخزين metadata دون prompt body.
+- حقول Plugin agent المتجاهلة رسمياً (`permissionMode`, `hooks`, `mcpServers`, `initialPrompt`) تبقى غير مفعّلة.
+- `tools` و`allowed-tools` لا تتحول إلى grants ولا تستدعي executor.
+- Agent executor وstructured handoff وHook runtime وbudgets/timeout ما زالت خارج هذا التسليم وتحتاج بوابات مستقلة.
+- بوابة parser أضيفت إلى CI التالي.
 
 ## حالة الفروع
 
-- `main` هو الفرع النشط؛ آخر CI مكتمل موثق هو #227 على commit `fc5f432b9f9251cd86b8d78fe4ae5860946b3434`. أي تغييرات أحدث داخل Phase 14E تبقى غير مقبولة حتى ينجح CI الخاص بها.
+- `main` هو الفرع النشط؛ آخر CI مكتمل موثق هو #233 على commit `9d266e333455182c6556516e0ddf30b39268c1ca`. Phase 14E مقبولة وPhase 14F قيد التطوير.
 - الفرع التاريخي `phase-14c5-mrtr-subscriptions` متأخر 13 commit عن `main` ولا يملك commits فريدة غير مدمجة؛ لا يُستخدم للعمل الحالي.
 - لا توجد Pull Requests مفتوحة. لم يُنشأ فرع جديد لهذه المزامنة.
 
@@ -75,7 +69,8 @@
 
 - [الخطة الهندسية الرئيسية](MASTER-DEVELOPMENT-PLAN-AR.md)
 - [الخطة المعمارية Phase 14](PHASE-14-UNIVERSAL-SKILLS-PLUGINS-TOOLS-AND-AGENT-ORCHESTRATION-AR.md)
-- [تقرير حالة Phase 14E](PHASE-14E-IMPLEMENTATION-STATUS-AR.md)
+- [تقرير قبول Phase 14E](PHASE-14E-IMPLEMENTATION-STATUS-AR.md)
+- [تقرير تنفيذ Phase 14F](PHASE-14F-AGENTS-COMMANDS-HOOKS-IMPLEMENTATION-STATUS-AR.md)
 - [الخطة المعمارية Phase 13](PHASE-13-SKILLS-WORKSPACE-ARCHITECTURE-AND-IMPLEMENTATION-PLAN.md)
 - [Phase 13Q — Skill-owned MCP](PHASE-13Q-SKILL-MCP-ADAPTER-INTEGRATION-AR.md)
 - [Phase 13R — Environment lifecycle](PHASE-13R-ENVIRONMENT-INSTALL-LIFECYCLE-AR.md)
@@ -83,23 +78,23 @@
 - [تقرير CI Automation](BUILD_AUTOMATION_REPORT_AR.md)
 - [وصف المنتج](../PRODUCT.md)
 
-## دليل البناء الأحدث — CI #227
+## دليل البناء الأحدث — CI #233
 
-[GitHub Actions #227](https://github.com/m5ham3ds/KELIVO/actions/runs/46109278842) اكتمل بنجاح على commit `fc5f432b9f9251cd86b8d78fe4ae5860946b3434`.
+[GitHub Actions #233](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429) اكتمل بنجاح على commit `9d266e333455182c6556516e0ddf30b39268c1ca`.
 
-- وظيفة البناء اجتازت **42/42 خطوة ناجحة** دون إخفاق.
-- Flutter Analyze والتوطين وEnvironment وPhase 14A–14E وGemini/OAuth وMCP/STDIO والحزم المحلية: نجاح.
+- وظيفة البناء اجتازت **42/42 خطوة ناجحة**، ووظيفة التقرير **9/9 خطوات ناجحة**.
+- Flutter Analyze وEnvironment وPhase 14A–14E وGemini/OAuth وMCP/STDIO والحزم المحلية: نجاح.
 - Android JVM/Robolectric ومحاكي Phase 13P: نجاح.
-- بناء APK ARM64 والتحقق من SHA-256 ورفع Artifact: نجاح.
+- بناء APK ARM64 والتحقق من ABI وSHA-256 ورفع Artifact: نجاح.
 
-**APK — CI #227**
-- الاسم: `Kelivo-Android-arm64-v8a-1.3.4+84-release.apk`.
-- الحجم: 41,953,323 bytes.
+**APK — CI #233**
+- الحجم: 41,951,527 bytes.
 - ABI: `arm64-v8a` فقط.
-- SHA-256: `c09153eeeffe4e59c8ff37dd8999cdab2fea70b0cd4e5e301ce90a46ed662c46`.
-- APK Artifact ID: `15249920264`.
-- [APK ARM64](https://github.com/m5ham3ds/KELIVO/actions/runs/46109278842/artifacts/15249920264).
-- [Build report / diagnostics](https://github.com/m5ham3ds/KELIVO/actions/runs/46109278842).
+- SHA-256: `37bfb347c75d7298bca4f872d4affcfe1970a80473a8d21e67602ca4448dee3c`.
+- APK Artifact ID: `15278179763`.
+- [APK ARM64](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429/artifacts/15278179763).
+- [Build report](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429/artifacts/15277899411).
+- [Raw diagnostics](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429/artifacts/15279065608).
 
 **قيد مستقل:** نجاح البناء لا يثبت أن APK يحدّث نسخة مثبتة؛ مانع التوقيع الثابت واختبار `adb install -r` ما زالا مفتوحين في التقرير المخصص.
 

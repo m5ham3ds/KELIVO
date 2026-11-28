@@ -1,7 +1,7 @@
 # KELIVO — الخطة الهندسية الرئيسية v2
 ## منصة وكيل إنتاج فيديو مفتوحة وقابلة للتركيب من خلال المحادثة فقط
 
-**الحالة المرجعية — 28 نوفمبر 2026 بعد CI #227:** Phase 14A (#162) و14B (#164) و14C (#199) و14D (#204) مقبولة. Phase 14E.1 و14E.2 اجتازتا بواباتهما السابقة، واختيار Toolsets على مستوى المساعد اجتاز [CI #227](https://github.com/m5ham3ds/KELIVO/actions/runs/46109278842) على commit `fc5f432b9f9251cd86b8d78fe4ae5860946b3434` بنتيجة 42/42. أضيف بعد ذلك conversation-scoped Toolset binding داخل Phase 14E، وهو ينتظر CI. Phase 14E ككل ما زالت قيد التنفيذ؛ لم تبدأ 14F–14H. أحدث APK موثق: CI #227، ARM64 فقط، 41,953,323 bytes، SHA-256 `c09153eeeffe4e59c8ff37dd8999cdab2fea70b0cd4e5e301ce90a46ed662c46`، Artifact ID `15249920264`.
+**الحالة المرجعية — 28 نوفمبر 2026 بعد CI #233:** Phase 14A (#162) و14B (#164) و14C (#199) و14D (#204) و14E (#233) مقبولة. اكتمل CI #233 على `main` commit `9d266e333455182c6556516e0ddf30b39268c1ca` بنجاح: وظيفة البناء 42/42 ووظيفة التقرير 9/9. اجتازت Phase 14E بوابات Registry/Toolsets وprovider parity وconversation binding، بما فيها fail-closed للبيانات غير الصالحة. APK ARM64: 41,951,527 bytes؛ SHA-256 `37bfb347c75d7298bca4f872d4affcfe1970a80473a8d21e67602ca4448dee3c`؛ Artifact ID `15278179763`. Phase 14F بدأت بشريحة parsing read-only لملفات Agent/Command frontmatter؛ لا Agent executor أو Hook execution حتى الآن.
 
 **سجل تاريخي — 23 نوفمبر 2026 (قبل CI #162):**
 - آخر بناء كامل ناجح قبل إصلاح دورة تثبيت البيئة: [CI #120](https://github.com/m5ham3ds/KELIVO/actions/runs/45217166038)، commit 85e4653674916ecc65e3d30daa417e29547245a6. اجتاز Android-only audit وFlutter Analyze وPhase 13Q.1 والحزم المحلية وAndroid JVM/Robolectric وPhase 13P Android Emulator E2E وبناء ARM64 ورفع Artifact.

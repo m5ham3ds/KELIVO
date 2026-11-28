@@ -9,6 +9,7 @@ import '../../../utils/app_directories.dart';
 import '../../models/extension_record.dart';
 import '../../models/plugin_component.dart';
 import '../../models/plugin_manifest.dart';
+import '../../models/plugin_prompt_descriptor.dart';
 import 'extension_registry_repository.dart';
 
 const int _maxPluginFiles = 4096;
@@ -214,6 +215,27 @@ final class PluginManifestService {
             errors.add('plugin_component_limit');
             return;
           }
+          Map<String, Object?>? promptMetadata;
+          if (isMarkdown && (kind == 'agent' || kind == 'command')) {
+            final promptDescriptor = await PluginPromptDescriptor.readFile(
+              file: item.file,
+              kind: kind,
+              fallbackName: name,
+            );
+            warnings.addAll(
+              promptDescriptor.warnings.map(
+                (warning) => 'plugin_prompt_${kind}_${name}:$warning',
+              ),
+            );
+            final safePromptMetadata = _sanitizeMetadata(
+              promptDescriptor.toJson(),
+              warnings,
+              'components.${kind}.${name}.promptMetadata',
+            );
+            if (safePromptMetadata is Map) {
+              promptMetadata = Map<String, Object?>.from(safePromptMetadata);
+            }
+          }
           components.add(
             PluginComponentDescriptor(
               kind: kind,
@@ -222,6 +244,7 @@ final class PluginManifestService {
               status: componentStatus,
               digest: 'sha256:' + item.digest,
               sizeBytes: item.sizeBytes,
+              promptMetadata: promptMetadata,
             ),
           );
         }

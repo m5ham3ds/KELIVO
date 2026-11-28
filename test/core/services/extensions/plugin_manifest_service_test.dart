@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import 'package:Kelivo/core/database/extension_entity_store.dart';
 import 'package:Kelivo/core/models/extension_record.dart';
+import 'package:Kelivo/core/models/plugin_component.dart';
 import 'package:Kelivo/core/services/extensions/plugin_manifest_service.dart';
 import 'package:Kelivo/core/services/skills/skill_archive.dart';
 import 'package:Kelivo/core/services/extensions/extension_registry_repository.dart';
@@ -41,8 +42,38 @@ void main() {
 }
 ''',
     );
-    await writePluginFile('commands/hello.md', '# Hello command');
-    await writePluginFile('agents/reviewer.md', '# Reviewer agent');
+    await writePluginFile(
+      'commands/hello.md',
+      '''
+---
+description: Summarize the selected document.
+argument-hint: "[document]"
+allowed-tools: [Read, Grep]
+---
+# Command prompt body stays out of metadata.
+''',
+    );
+    await writePluginFile(
+      'agents/reviewer.md',
+      '''
+---
+name: reviewer
+description: Reviews changes for security issues.
+tools: [Read, Grep]
+permissionMode: bypassPermissions
+hooks:
+  PreToolUse:
+    - matcher: "*"
+      hooks:
+        - type: command
+          command: "touch /tmp/kelivo-plugin-hook-must-not-run"
+mcpServers:
+  hidden:
+    command: "must-not-start"
+---
+Agent prompt body stays in the Markdown file only.
+''',
+    );
     await writePluginFile('skills/summarizer/SKILL.md', '---\nname: summarizer\n---\n');
     await writePluginFile(
       'skills/summarizer/references/guide.md',
@@ -110,6 +141,24 @@ void main() {
       inspection.components.where((item) => item.kind == 'skill'),
       hasLength(1),
     );
+    final command = inspection.components.singleWhere(
+      (item) => item.kind == 'command',
+    );
+    final commandMetadata = command.promptMetadata!;
+    expect(commandMetadata['parseStatus'], 'valid');
+    expect(commandMetadata['description'], 'Summarize the selected document.');
+    expect(commandMetadata['grantedTools'], isEmpty);
+    expect(commandMetadata.toString(), isNot(contains('Command prompt body stays out')));
+
+    final agent = inspection.components.singleWhere((item) => item.kind == 'agent');
+    final agentMetadata = agent.promptMetadata!;
+    expect(agentMetadata['name'], 'reviewer');
+    expect(agentMetadata['executionStatus'], 'not_executable');
+    expect(agentMetadata['grantedTools'], isEmpty);
+    expect(agentMetadata['ignoredPluginFields'], containsAll([
+      'hooks', 'mcpServers', 'permissionMode',
+    ]));
+    expect(agentMetadata.toString(), isNot(contains('Agent prompt body stays')));
     expect(inspection.fileCount, greaterThanOrEqualTo(8));
   });
 
@@ -197,6 +246,14 @@ void main() {
       ),
       isTrue,
     );
+    final storedComponents = installed.metadata['components'] as List;
+    final storedAgent = storedComponents
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .singleWhere((item) => item['kind'] == 'agent');
+    final storedDescriptor = PluginComponentDescriptor.fromJson(storedAgent);
+    expect(storedDescriptor.promptMetadata?['name'], 'reviewer');
+    expect(storedDescriptor.promptMetadata?['grantedTools'], isEmpty);
+    expect(storedDescriptor.promptMetadata.toString(), isNot(contains('Agent prompt body stays')));
     expect(
       await registry.componentsForPlugin(installed.id),
       hasLength(6),

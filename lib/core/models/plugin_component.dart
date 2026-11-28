@@ -8,6 +8,7 @@ final class PluginComponentDescriptor {
     required this.status,
     required this.digest,
     required this.sizeBytes,
+    this.promptMetadata,
   });
 
   static const allowedStatuses = <String>{
@@ -23,6 +24,9 @@ final class PluginComponentDescriptor {
   final String digest;
   final int sizeBytes;
 
+  /// Parsed Agent/Command YAML metadata. The prompt body is never included.
+  final Map<String, Object?>? promptMetadata;
+
   Map<String, Object?> toJson() => {
     'kind': kind,
     'name': name,
@@ -30,6 +34,7 @@ final class PluginComponentDescriptor {
     'status': status,
     'digest': digest,
     'sizeBytes': sizeBytes,
+    if (promptMetadata != null) 'promptMetadata': promptMetadata,
   };
 
   factory PluginComponentDescriptor.fromJson(Object? value) {
@@ -43,6 +48,7 @@ final class PluginComponentDescriptor {
     final status = map['status'];
     final digest = map['digest'];
     final sizeBytes = map['sizeBytes'];
+    final rawPromptMetadata = map['promptMetadata'];
     if (kind is! String ||
         !RegExp(r'^[a-z][a-z0-9_-]{0,31}$').hasMatch(kind) ||
         name is! String ||
@@ -56,8 +62,23 @@ final class PluginComponentDescriptor {
         digest is! String ||
         !RegExp(r'^sha256:[0-9a-f]{64}$').hasMatch(digest) ||
         sizeBytes is! int ||
-        sizeBytes < 0) {
+        sizeBytes < 0 ||
+        (rawPromptMetadata != null && rawPromptMetadata is! Map)) {
       throw const FormatException('plugin_component_descriptor_invalid');
+    }
+    Map<String, Object?>? promptMetadata;
+    if (rawPromptMetadata is Map) {
+      if (rawPromptMetadata.keys.any((key) => key is! String)) {
+        throw const FormatException('plugin_component_prompt_metadata');
+      }
+      promptMetadata = Map<String, Object?>.from(rawPromptMetadata);
+      final schemaVersion = promptMetadata['schemaVersion'];
+      final parseStatus = promptMetadata['parseStatus'];
+      if (schemaVersion != 1 ||
+          !const <String>{'valid', 'no_frontmatter', 'invalid'}
+              .contains(parseStatus)) {
+        throw const FormatException('plugin_component_prompt_metadata');
+      }
     }
     return PluginComponentDescriptor(
       kind: kind,
@@ -66,6 +87,9 @@ final class PluginComponentDescriptor {
       status: status,
       digest: digest,
       sizeBytes: sizeBytes,
+      promptMetadata: promptMetadata == null
+          ? null
+          : Map<String, Object?>.unmodifiable(promptMetadata),
     );
   }
 }

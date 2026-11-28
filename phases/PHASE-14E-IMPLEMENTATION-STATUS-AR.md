@@ -3,8 +3,8 @@
 **تاريخ المزامنة:** 28 نوفمبر 2026  
 **المستودع:** `m5ham3ds/KELIVO`  
 **الفرع:** `main`  
-**آخر CI مكتمل موثق:** #227 على commit `fc5f432b9f9251cd86b8d78fe4ae5860946b3434`  
-**الحالة:** 14E.1 و14E.2 وassistant-level Toolset selection اجتازت الاختبارات المخصصة؛ Phase 14E ككل لا تزال قيد التنفيذ وغير مقبولة نهائياً.
+**آخر CI مكتمل موثق:** [#233](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429) على commit `9d266e333455182c6556516e0ddf30b39268c1ca`  
+**الحالة:** Phase 14E مقبولة بالكامل بعد اجتياز Registry/Toolsets وprovider parity وconversation binding وبوابات Android.
 
 ## 1. خط الأساس والبوابات السابقة
 
@@ -99,26 +99,49 @@
 - SHA-256: `c09153eeeffe4e59c8ff37dd8999cdab2fea70b0cd4e5e301ce90a46ed662c46`.
 - Artifact ID: `15249920264`.
 
-## 8. Conversation-scoped Toolset binding — التغيير الحالي ينتظر CI
+## 8. Conversation-scoped Toolset binding — مقبولة عبر CI #233
 
-أضيف عقد `ToolsetBinding` إلى `Conversation.extras`، ويُطبّق داخل `ToolHandlerService.buildToolRegistrySession` على نفس جلسة Registry:
+أضيف عقد `ToolsetBinding` إلى `Conversation.extras` ويُطبّق على جلسة Registry نفسها:
 
-- غياب المفتاح أو null يرث اختيار المساعد.
-- القائمة الفارغة تعني عدم اختيار أي source Toolset، مع بقاء `core`.
-- القائمة المحددة تُقاطع مع اختيار المساعد ومع Toolsets المتاحة فعلياً في turn الحالي.
-- لا يمكن لربط المحادثة تجاوز إعدادات الأداة أو حدود Workspace/Skill/MCP أو بوابة الموافقات.
-- أضيفت اختبارات extras binding وسياسة التقاطع واختبار تكاملي لمسار ToolHandlerService.
+- غياب المفتاح أو القيمة `null` يرث اختيار المساعد.
+- القائمة الفارغة تعني core-only.
+- القائمة المحددة تُقاطع مع اختيار المساعد ومع Toolsets المتاحة في turn الحالي.
+- القيمة النصية غير الصالحة والقائمة المختلطة تفشلان مغلقاً إلى قائمة فارغة؛ لا يحدث fallback إلى صلاحيات أوسع للمساعد.
+- أضيف اختباران للحالتين غير الصالحتين، مع اختبارات الوراثة والقائمة الفارغة والاختيارات الصالحة.
+- اختبارات ToolHandler وworkspace gating وprovider parity اجتازت البوابة المجمعة.
 
-هذا العمل أحدث من CI #227، لذا لا يُعد مقبولاً قبل اجتياز CI جديد.
+## 9. CI #233 — القبول النهائي لـPhase 14E
 
-## 9. ما تبقى لإغلاق Phase 14E
+[GitHub Actions #233](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429) اكتمل بنجاح على `main` commit `9d266e333455182c6556516e0ddf30b39268c1ca`.
 
-1. ربط built-in tool catalogs وMCP وWorkspace بمجموعات Toolsets ذات namespaces فعلية بدلاً من الاعتماد العام على `core`.
-2. إجراء parity للتحقق من أن تعريفات الأدوات الحالية لم تتغير بعد provider schema translation وschema overrides.
-3. استكمال اختبار conversation-scoped binding الحالي ثم ربط الاختيار بسياق task/Workspace/Skill مع المحافظة على حدود السماح الأعلى للمساعد.
-4. تفعيل direct/deferred/hidden exposure في طلبات النموذج الفعلية، مع deferred loading عند الحاجة.
-5. فرض حدود عدد الأدوات وحجم schema وtoken budgets على المسار الفعلي.
-6. الحفاظ على هوية MCP route snapshot والموافقات والإلغاء وoutput caps، وعدم إنشاء handler أو permission gateway موازٍ.
-7. تشغيل بوابة Phase 14E المجمعة ثم مراجعة كل job وstep والتقرير وAPK hash قبل إعلان القبول.
+**الوظائف والبوابات:**
+- وظيفة Android audit/build: 42/42 خطوة ناجحة.
+- وظيفة جمع السجلات وإنشاء التقرير: 9/9 خطوات ناجحة.
+- Android-only audit وFlutter Analyze وArabic parity وgen-l10n: نجاح.
+- Environment lifecycle وPhase 14A و14B و14E Tool Registry/Toolsets/Deferred/provider parity: نجاح.
+- Gemini/OAuth و14C.4 Remote Skills و13Q/14D real STDIO والحزم المحلية: نجاح.
+- Android JVM/Robolectric: `BUILD SUCCESSFUL`.
+- Phase 13P Android Emulator E2E: جميع اختبارات التكامل ناجحة.
+- ARM64 APK build وABI verification وSHA-256 ورفع artifact: نجاح.
+- لا توجد خطوات فاشلة في أي من الوظيفتين.
 
-**قرار التسلسل:** تبقى 14F و14G و14H متوقفة حتى إغلاق Phase 14E بالكامل. لا يوجد تعريف معتمد لشريحة فرعية 14E.3 في الوثيقة؛ لذلك لا يضيف هذا التقرير ترقيم مرحلة جديداً، بل يسجل الأعمال المتبقية داخل 14E.
+**APK — CI #233**
+- الحجم الفعلي: 41,951,527 bytes.
+- ABI: `arm64-v8a` فقط.
+- SHA-256: `37bfb347c75d7298bca4f872d4affcfe1970a80473a8d21e67602ca4448dee3c`.
+- APK Artifact ID: `15278179763`.
+- Build report Artifact ID: `15277899411`.
+- Raw diagnostics Artifact ID: `15279065608`.
+- [APK ARM64](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429/artifacts/15278179763).
+- [Build report](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429/artifacts/15277899411).
+- [Raw diagnostics](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429/artifacts/15279065608).
+
+## 10. حدود الإثبات والقرار
+
+- الـworkflow لا يشغّل كامل Flutter root unit/widget suite ولا جميع runners التاريخية لـ13E–13O.
+- Android Emulator لا يثبت Force Stop على هاتف فعلي أو عزل PRoot على مستوى Kernel.
+- APK CI يستخدم debug signing fallback عند غياب `android/key.properties`، ولا يمثل توقيع متجر.
+- مشكلة تثبيت APK فوق النسخة القديمة بسبب ثبات شهادة التوقيع تبقى مانع إصدار مستقلاً في `ANDROID-APK-IN-PLACE-UPDATE-FAILURE-REPORT-AR.md`.
+- لا نعتبر فحص Markdown تنفيذاً لوكيل أو Command. جميع ملفات Agent/Command ما زالت inspect-only.
+
+**قرار التسلسل:** Phase 14E مقبولة ويمكن بدء Phase 14F. لم يبدأ تنفيذ Agent executor أو Hooks بعد.

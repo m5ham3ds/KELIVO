@@ -119,47 +119,46 @@
 
 ### PHASE 14E — Universal Tool Registry, Toolsets & Deferred Tool Exposure
 
-**الحالة — 27 نوفمبر 2026 بعد CI #208: Phase 14E قيد التنفيذ على `main`.**
+**الحالة: مقبولة بالكامل بعد CI #233 على `main` commit `9d266e333455182c6556516e0ddf30b39268c1ca`.**
 
-- **14E.1 — Registry foundation:** اختبارات Registry وToolsets وnamespace collision وdirect/deferred/hidden وbudgets وfreeze/cancellation/output limits اجتازت CI #206 على commit `05fadf6db2371a68bfa02869dc2efc6f84543d03`.
-- **14E.2 — Turn-scoped conversation integration:** ربط جلسة Registry بهوية MCP route snapshot وGateway داخل دورة توليد المحادثة، مع إبقاء تنفيذ الأدوات والموافقات في `ToolCallHandler` الأصلي. اجتازت مجموعة الاختبارات CI #208 على commit `77736b783d55752a35a3aeb3b66b6b6dce7e87f1`.
-- فشل CI #207 كان في fixture الاختبار: غاب الوسيط الإلزامي `toolRegistrySession` في `workspace_prompt_test.dart`. أضاف #208 الجلسة للـfixture وأعاد تشغيل البوابات بنجاح.
-- **قرار القبول:** 14E.1 و14E.2 اجتازتا الاختبارات المخصصة، لكن Phase 14E ككل ليست مقبولة حتى الآن.
+- **14E.1 — Registry foundation:** اجتازت CI #206 اختبارات Registry/Toolsets وnamespace collision وdirect/deferred/hidden وbudgets وfreeze/cancellation/output limits.
+- **14E.2 — Turn-scoped integration:** اجتازت CI #208 تكامل Registry gateway مع دورة المحادثة وMCP route snapshot.
+- **Assistant Toolsets:** اجتازت CI #227 واجهة الاختيار والحفظ والنسخ.
+- **Conversation binding وprovider parity:** اجتازت CI #232؛ ثم أصلح CI #233 مسار البيانات غير الصالحة ليفشل مغلقاً إلى core-only بدلاً من fallback إلى قائمة المساعد الأوسع.
+- **CI #233:** 42/42 build steps و9/9 report steps ناجحة؛ Android JVM/Robolectric وPhase 13P Emulator وARM64 APK كلها ناجحة.
+- اختبارات التوافق عبر OpenAI Chat/Responses وClaude وGemini حافظت على تعريفات schema بعد التحويل والـoverrides.
+- Toolsets وWorkspace/MCP/deferred exposure والحدود والـapproval/cancellation/route snapshot بقيت داخل Registry/ToolHandler الأصلي دون dispatcher موازٍ.
 
-العمل المتبقي داخل 14E:
-1. تصنيف أدوات `BuiltInToolCatalog` وMCP وWorkspace ضمن Toolsets ذات namespaces فعلية بدلاً من إسناد كل التعريفات إلى مجموعة عامة واحدة.
-2. إثبات parity لتعريفات جميع الأدوات الأصلية عبر providers بعد schema translation وoverrides.
-3. وصل اختيار Toolsets إلى assistant/task/workspace/Skill دون تغيير السلوك الحالي افتراضياً.
-4. تفعيل direct/deferred/hidden في تدفق النموذج فعلياً، مع تحميل مؤجل عند الطلب وحدود schema/token budgets.
-5. الحفاظ على الموافقات والإلغاء وoutput caps وثبات MCP route snapshot وعدم إنشاء dispatcher أو permission gateway موازٍ.
+**APK قبول 14E — CI #233:** 41,951,527 bytes، ABI `arm64-v8a` فقط، SHA-256 `37bfb347c75d7298bca4f872d4affcfe1970a80473a8d21e67602ca4448dee3c`، Artifact ID `15278179763`.
 
-**بوابة القبول النهائية لـ14E:** parity tests لجميع الأدوات الأصلية؛ collisions عبر namespaces؛ deferred loading وtoken/schema budgets؛ route snapshot consistency؛ approval policies؛ cancellation/output caps؛ وعدم وجود duplicate tool handlers. لا يبدأ 14F قبل نجاحها.
+**حدود الإثبات:** لا يشغّل CI كامل Flutter root unit/widget suite أو جميع runners التاريخية لـ13E–13O. Android Emulator لا يثبت Force Stop على هاتف فعلي. debug signing fallback عند غياب `android/key.properties` لا يمثل توقيع متجر، ومشكلة تحديث APK فوق نسخة مثبتة تبقى مانع إصدار مستقلاً.
 
-
-
-النطاق:
-1. إضافة واجهة Registry/Adapter موحدة فوق catalog/handlers الحاليين تدريجياً.
-2. توحيد تعريفات metadata/schema/executor/permission policy/output/cancellation.
-3. مستويات model exposure مستوحاة من Codex: direct/deferred/hidden، وإمكانية تحميل Toolset عند الحاجة دون تمرير كل schemas إلى النموذج.
-4. Toolsets منطقية يمكن تركيبها حسب task/assistant/workspace/Skill، مع منع duplicate names عبر namespaces.
-5. dynamic tools (MCP/Plugin/API) ترتبط بsnapshot ثابت أثناء دورة model turn؛ لا تبديل route في منتصف التنفيذ.
-6. preserve provider-specific schema translators: OpenAI/Anthropic/Gemini/OpenRouter وغيرها. Registry لا يرسل schema غير صالح إلى مزود.
-7. structured execution results موحدة: status/code, structuredContent, safe text, output refs, duration, retryability, error class.
-
-**بوابة القبول:** parity tests لكل native tool موجود، collision tests، deferred loading token budgets، route snapshot consistency، approval policy tests، cancellation/output caps، no duplicate tool handlers.
+**القرار:** 14E مغلقة؛ يبدأ العمل في 14F.
 
 ### PHASE 14F — Agents, Commands, Hooks & Multi-Agent Orchestration
 
-النطاق:
-1. parse Agent/Command descriptors من Plugin.
-2. بناء Agent executor فوق Tool Registry الموجود، وليس فوق shell مفتوح.
-3. subagent scopes ومخرجات structured handoff وسياق محدود وbudget/timeout.
-4. إسناد أدوات وصلاحيات لكل agent، والوكيل الأب يمنح least privilege فقط.
-5. Hook registry للأحداث الداخلية المحددة، مع ordering وtimeouts وfailure policy.
-6. Hook command execution يمر عبر نفس Runtime/approval/manifest/permissions؛ لا arbitrary code injection.
-7. منع recursion/unbounded spawn وعدد subagents وتكلفة tokens.
+**الحالة: بدأت بعد قبول 14E؛ شريحة Plugin Agent/Command frontmatter parsing قيد التنفيذ، وليست المرحلة كاملة مقبولة.**
 
-**بوابة القبول:** agent handoff test، tool allowlist، deny privilege escalation، hook disabled by default، timeout/cancel، failure isolation، nested/recursive spawn blocked.
+النطاق:
+1. تحليل ملفات Markdown ضمن `agents/` و`commands/` وقراءة YAML Frontmatter بصيغة Plugin الفعلية.
+2. الاحتفاظ باسم الملف كـfallback، وتمييز الحقول المدعومة والمجهولة والحقول التي تتجاهلها Plugin agents.
+3. حفظ metadata فقط مع حدود قراءة؛ عدم حفظ prompt body في سجل المكونات أو اعتباره تعليمات موثوقة.
+4. Agent executor فوق Tool Registry الموجود، وليس فوق shell مفتوح.
+5. subagent scopes ومخرجات structured handoff وسياق محدود وbudget/timeout.
+6. إسناد أدوات وصلاحيات لكل agent، والوكيل الأب يمنح least privilege فقط.
+7. Hook registry لأحداث داخلية محددة، ordering وtimeouts وfailure policy؛ تبقى Hooks وCommands التنفيذية معطّلة حتى approval/runtime/manifest gating.
+8. Hook command execution يمر عبر Runtime وapproval وmanifest وpermissions نفسها؛ لا arbitrary code injection.
+9. منع recursion/unbounded spawn وعدد subagents وتكلفة tokens.
+
+**المنفذ في أول شريحة:**
+- محلّل محدود يقرأ حتى 64 KiB من بداية ملف Agent/Command ويتوقف عند نهاية Frontmatter.
+- `commands/*.md` تقرأ حقول Command/Skill frontmatter المعتمدة، باستثناء `name` و`paths`.
+- `agents/*.md` تقرأ الحقول المسموحة في Plugin agents؛ `permissionMode` و`hooks` و`mcpServers` و`initialPrompt` تُحفظ كحقول متجاهلة/غير مفعّلة.
+- القيم `tools` و`allowed-tools` تبقى metadata ولا تمنح صلاحيات.
+- Markdown body لا يُخزّن في metadata ولا يُنفّذ؛ الملفات الأصلية تبقى داخل Plugin directory مع digest.
+- YAML malformed ينتج descriptor بحالة invalid وتحذير، ولا يمنح أي tool.
+
+**بوابة القبول الكاملة لـ14F:** agent handoff test، tool allowlist، deny privilege escalation، hook disabled by default، timeout/cancel، failure isolation، nested/recursive spawn blocked، وعدم وجود arbitrary process execution أثناء inspect/import.
 
 ### PHASE 14G — Generic HTTP/API Connectors & Skill Workflows
 
