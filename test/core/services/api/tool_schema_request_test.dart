@@ -562,7 +562,7 @@ test('production catalog is namespaced and video schemas stay deferred', () {
       () async {
         final session = _productionCatalogSession();
         final requests = <Map<String, dynamic>>[];
-        final client = http.MockClient((request) async {
+        final client = MockClient((request) async {
           requests.add(jsonDecode(request.body) as Map<String, dynamic>);
           return http.Response(
             jsonEncode(_providerTextResponse(transport)),
@@ -649,7 +649,7 @@ test('production catalog is namespaced and video schemas stay deferred', () {
   test('Gemini request preserves the complete ToolRegistry catalog and overrides', () async {
     final session = _productionCatalogSession();
     final requests = <Map<String, dynamic>>[];
-    final client = http.MockClient((request) async {
+    final client = MockClient((request) async {
       requests.add(jsonDecode(request.body) as Map<String, dynamic>);
       return http.Response(
         jsonEncode({
