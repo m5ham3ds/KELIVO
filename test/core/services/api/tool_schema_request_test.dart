@@ -12,6 +12,14 @@ import 'package:Kelivo/features/home/services/local_tools_service.dart';
 import 'package:Kelivo/features/home/services/tool_handler_service.dart';
 import 'package:Kelivo/core/services/tools/tool_registry.dart';
 
+import 'package:Kelivo/core/models/tool_schema_override.dart';
+import 'package:Kelivo/core/services/api/chat_api_helpers.dart';
+import 'package:Kelivo/core/services/api/providers/google_gemini.dart';
+import 'package:Kelivo/core/services/memory/memory_prompts.dart';
+import 'package:Kelivo/core/services/search/search_tool_service.dart';
+import 'package:Kelivo/core/services/tools/built_in_tool_catalog.dart';
+import 'package:Kelivo/core/services/tools/tool_schema_overrides.dart';
+
 import '../../../support/tool_schema_reference_cases.dart';
 
 const _schema = <String, dynamic>{
@@ -402,4 +410,327 @@ void main() {
       },
     );
   }
+ToolRegistrySession _productionCatalogSession() {
+  final entries = BuiltInToolCatalog.entries(
+    lang: MemoryPromptLang.en,
+    legacyMemoryMode: false,
+  );
+  final names = entries.map((entry) => entry.name).toList();
+  if (names.length != names.toSet().length) {
+    throw StateError('Built-in tool catalog contains duplicate names.');
+  }
+
+  final definitions = ToolSchemaOverrides.apply(
+    entries.map((entry) => entry.defaultDefinition).toList(),
+    {
+      SearchToolService.toolName: const ToolSchemaOverride(
+        description: 'Registry parity search override.',
+        paramDescriptions: {
+          'query': 'Registry parity query override.',
+        },
+      ),
+    },
+  );
+
+  final snapshot = ToolRegistrySnapshot.fromProviderDefinitions(
+    definitions,
+    additionalToolsets: [
+      for (final group in BuiltInToolGroup.values)
+        ToolsetDescriptor(
+          id: group.name,
+          title: group.name,
+          enabledByDefault: true,
+        ),
+    ],
+    namespaceByToolName: {
+      for (final entry in entries)
+        entry.name: entry.group == BuiltInToolGroup.workspace
+            ? 'workspace'
+            : 'kelivo.${entry.group.name}',
+    },
+    toolsetByToolName: {
+      for (final entry in entries) entry.name: entry.group.name,
+    },
+    exposureByToolName: {
+      for (final entry in entries)
+        if (entry.group == BuiltInToolGroup.video)
+          entry.name: ToolExposure.deferred,
+    },
+  );
+
+  return snapshot.createSession(
+    selectedToolsets: {
+      'core',
+      for (final group in BuiltInToolGroup.values) group.name,
+    },
+  );
+}
+
+Map<String, dynamic> _toolMap(Map<String, dynamic> requestTool, String transport) {
+  final raw = transport == 'chat'
+      ? requestTool['function']
+      : requestTool;
+  return Map<String, dynamic>.from(raw as Map);
+}
+
+Map<String, dynamic> _providerTextResponse(String transport) {
+  switch (transport) {
+    case 'claude':
+      return {
+        'id': 'msg',
+        'type': 'message',
+        'role': 'assistant',
+        'content': [
+          {'type': 'text', 'text': 'done'},
+        ],
+        'stop_reason': 'end_turn',
+      };
+    case 'responses':
+      return {
+        'id': 'resp',
+        'status': 'completed',
+        'output': [
+          {
+            'id': 'msg',
+            'type': 'message',
+            'role': 'assistant',
+            'content': [
+              {'type': 'output_text', 'text': 'done'},
+            ],
+          },
+        ],
+      };
+    default:
+      return {
+        'choices': [
+          {
+            'index': 0,
+            'message': {'role': 'assistant', 'content': 'done'},
+            'finish_reason': 'stop',
+          },
+        ],
+      };
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('production catalog is namespaced and video schemas stay deferred', () {
+    final session = _productionCatalogSession();
+    final deferredNames = session.deferredToolIndex
+        .map((entry) => entry['exposedName'] as String)
+        .toSet();
+    final directNames = session.directDefinitions
+        .map((definition) =>
+            (definition['function'] as Map)['name'] as String)
+        .toSet();
+
+    expect(session.selectedToolsets, {
+      'core',
+      for (final group in BuiltInToolGroup.values) group.name,
+    });
+    expect(deferredNames, isNotEmpty);
+    expect(
+      session.deferredToolIndex.map((entry) => entry['namespace']).toSet(),
+      {'kelivo.video'},
+    );
+    expect(directNames.intersection(deferredNames), isEmpty);
+    expect(
+      directNames,
+      contains(ToolRegistrySession.loadDeferredToolName),
+    );
+
+    final search = session.directDefinitions.singleWhere(
+      (definition) =>
+          (definition['function'] as Map)['name'] ==
+          SearchToolService.toolName,
+    );
+    final searchFunction = search['function'] as Map;
+    expect(
+      searchFunction['description'],
+      'Registry parity search override.',
+    );
+    expect(
+      searchFunction['parameters']['properties']['query']['description'],
+      'Registry parity query override.',
+    );
+  });
+
+  for (final transport in const ['chat', 'responses', 'claude']) {
+    test(
+      '$transport request preserves the complete ToolRegistry catalog and overrides',
+      () async {
+        final session = _productionCatalogSession();
+        final requests = <Map<String, dynamic>>[];
+        final client = http.MockClient((request) async {
+          requests.add(jsonDecode(request.body) as Map<String, dynamic>);
+          return http.Response(
+            jsonEncode(_providerTextResponse(transport)),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        });
+        addTearDown(client.close);
+
+        final kind = transport == 'claude'
+            ? ProviderKind.claude
+            : ProviderKind.openai;
+        final config = ProviderConfig(
+          id: 'RegistryParity',
+          enabled: true,
+          name: 'RegistryParity',
+          apiKey: 'test-key',
+          baseUrl: 'https://example.test/v1',
+          providerType: kind,
+          useResponseApi: transport == 'responses',
+        );
+        if (transport == 'claude') {
+          await sendClaudeStream(
+            client,
+            config,
+            'claude-3-7-sonnet-latest',
+            [
+              {'role': 'user', 'content': 'Inspect the available tools'},
+            ],
+            tools: session.providerDefinitions,
+            stream: false,
+          ).toList();
+        } else {
+          await sendOpenAIStream(
+            client,
+            config,
+            'gpt-4.1',
+            [
+              {'role': 'user', 'content': 'Inspect the available tools'},
+            ],
+            tools: session.providerDefinitions,
+            stream: false,
+          ).toList();
+        }
+
+        expect(requests, hasLength(1));
+        final expectedByName = {
+          for (final definition in session.directDefinitions)
+            (definition['function'] as Map)['name'] as String: definition,
+        };
+        final actualByName = <String, Map<String, dynamic>>{};
+        for (final rawTool in requests.single['tools'] as List) {
+          final tool = _toolMap(
+            Map<String, dynamic>.from(rawTool as Map),
+            transport,
+          );
+          final name = tool['name'] as String;
+          expect(actualByName.containsKey(name), isFalse, reason: name);
+          actualByName[name] = tool;
+        }
+
+        expect(actualByName.keys.toSet(), expectedByName.keys.toSet());
+        for (final entry in expectedByName.entries) {
+          final expectedFunction = entry.value['function'] as Map;
+          final actualFunction = actualByName[entry.key]!;
+          expect(actualFunction['description'], expectedFunction['description']);
+          final actualSchema = transport == 'claude'
+              ? actualFunction['input_schema']
+              : actualFunction['parameters'];
+          expect(actualSchema, expectedFunction['parameters'], reason: entry.key);
+        }
+
+        final search = actualByName[SearchToolService.toolName]!;
+        expect(search['description'], 'Registry parity search override.');
+        expect(
+          search[transport == 'claude' ? 'input_schema' : 'parameters']
+              ['properties']['query']['description'],
+          'Registry parity query override.',
+        );
+      },
+    );
+  }
+
+  test('Gemini request preserves the complete ToolRegistry catalog and overrides', () async {
+    final session = _productionCatalogSession();
+    final requests = <Map<String, dynamic>>[];
+    final client = http.MockClient((request) async {
+      requests.add(jsonDecode(request.body) as Map<String, dynamic>);
+      return http.Response(
+        jsonEncode({
+          'candidates': [
+            {
+              'content': {
+                'role': 'model',
+                'parts': [
+                  {'text': 'done'},
+                ],
+              },
+              'finishReason': 'STOP',
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    addTearDown(client.close);
+
+    final config = ProviderConfig(
+      id: 'RegistryGeminiParity',
+      enabled: true,
+      name: 'RegistryGeminiParity',
+      apiKey: 'test-key',
+      baseUrl: 'https://example.test/v1beta',
+      providerType: ProviderKind.google,
+    );
+    await sendGoogleGeminiStream(
+      client,
+      config,
+      'gemini-2.5-flash',
+      [
+        {'role': 'user', 'content': 'Inspect the available tools'},
+      ],
+      tools: session.providerDefinitions,
+      stream: false,
+    ).toList();
+
+    expect(requests, hasLength(1));
+    final declarations = [
+      for (final tool in requests.single['tools'] as List)
+        for (final declaration
+            in (tool as Map)['function_declarations'] as List)
+          Map<String, dynamic>.from(declaration as Map),
+    ];
+    final expectedByName = {
+      for (final definition in session.directDefinitions)
+        (definition['function'] as Map)['name'] as String: definition,
+    };
+    final actualByName = <String, Map<String, dynamic>>{};
+    for (final declaration in declarations) {
+      final name = declaration['name'] as String;
+      expect(actualByName.containsKey(name), isFalse, reason: name);
+      actualByName[name] = declaration;
+    }
+    expect(actualByName.keys.toSet(), expectedByName.keys.toSet());
+
+    for (final entry in expectedByName.entries) {
+      final expectedFunction = entry.value['function'] as Map;
+      final actualFunction = actualByName[entry.key]!;
+      expect(actualFunction['description'], expectedFunction['description']);
+      expect(
+        actualFunction['parameters'],
+        cleanSchemaForGemini(
+          Map<String, dynamic>.from(expectedFunction['parameters'] as Map),
+          stringEnumOnly: true,
+        ),
+        reason: entry.key,
+      );
+    }
+
+    final search = actualByName[SearchToolService.toolName]!;
+    expect(search['description'], 'Registry parity search override.');
+    expect(
+      search['parameters']['properties']['query']['description'],
+      'Registry parity query override.',
+    );
+  });
+}
+
 }
