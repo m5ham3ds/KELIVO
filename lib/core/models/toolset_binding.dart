@@ -17,11 +17,19 @@ class ToolsetBinding {
     final raw = extras[keyIds];
     if (raw == null) return const ToolsetBinding();
     if (raw is List) {
+      // Treat a malformed list as an explicit empty override. Converting
+      // arbitrary values with toString() could turn corrupted metadata into
+      // an unexpected Toolset selection.
+      if (!raw.every((item) => item is String)) {
+        return const ToolsetBinding(toolsetIds: <String>[]);
+      }
       return ToolsetBinding(
-        toolsetIds: [for (final item in raw) item.toString()],
+        toolsetIds: List<String>.from(raw),
       );
     }
-    return const ToolsetBinding();
+    // A present but malformed value must never fall back to the assistant's
+    // broader allow-list. Fail closed and keep only the Registry core tools.
+    return const ToolsetBinding(toolsetIds: <String>[]);
   }
 
   /// Writes the conversation override or removes it to inherit the assistant.

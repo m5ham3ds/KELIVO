@@ -49,5 +49,21 @@ void main() {
       expect(ToolsetBinding.fromExtras(cleared).toolsetIds, isNull);
       expect(cleared['workspace.id'], 'ws-1');
     });
+
+    test('malformed scalar fails closed to core-only', () {
+      final binding = ToolsetBinding.fromExtras(const <String, dynamic>{
+        ToolsetBinding.keyIds: 'search',
+      });
+
+      expect(binding.toolsetIds, isEmpty);
+    });
+
+    test('mixed-type selection fails closed to core-only', () {
+      final binding = ToolsetBinding.fromExtras(const <String, dynamic>{
+        ToolsetBinding.keyIds: <dynamic>['search', 42],
+      });
+
+      expect(binding.toolsetIds, isEmpty);
+    });
   });
 }
