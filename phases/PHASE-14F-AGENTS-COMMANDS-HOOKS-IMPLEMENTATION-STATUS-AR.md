@@ -1,6 +1,6 @@
 # Phase 14F — Agents, Commands, Hooks & Multi-Agent Orchestration
 
-**الحالة المرجعية — 29 نوفمبر 2026:** Phase 14F مستمرة. محلّل Plugin Agent/Command metadata اجتاز CI #235. أُضيف Agent executor إلى مسار المحادثة عبر `plugin_agent_list` و`plugin_agent_execute`، مع موافقة صريحة لكل تشغيل، والتحقق من Plugin/Agent وتوقيع المصدر، وتقييد الأدوات بجلسة الأب. CI #237 كشف import زائداً وتمت إزالته في commit التصحيح الجاري التحقق منه. لا Hooks أو Plugin Commands تنفيذية حتى الآن.
+**الحالة المرجعية — 29 نوفمبر 2026 بعد CI #239:** Phase 14F مستمرة. محلّل Plugin Agent/Command وAgent executor المربوط بالمحادثة موجودان على `main`. CI #239 اجتاز التحليل الكامل واختبارات parser وبوابات Android ARM64؛ لكنه لا يشغّل بعد اختباراً متخصصاً لتنفيذ Agent runtime. الشريحة التالية تصلح أهلية Plugin لتقتصر على `enabled` وتضيف Structured Handoff durable contract وربط الإلغاء بدورة Generation الأب. لا Hooks أو Plugin Commands تنفيذية حتى الآن.
 
 ## 1. خط الأساس
 
@@ -8,6 +8,7 @@
 - الفرع: `main`.
 - CI قبول Phase 14E: [#233](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429).
 - CI قبول شريحة parser: [#235](https://github.com/m5ham3ds/KELIVO/actions/runs/46190857252) على `main` commit `18b634261730e7252a831a77f8d6751dc515a72a`.
+- CI بناء Agent executor داخل المحادثة: [#239](https://github.com/m5ham3ds/KELIVO/actions/runs/46213283053) على `main` commit `0a3e1331729643b1490cd27b3760bb6558beb96d`؛ Android JVM/Robolectric 330 نجاحاً، Emulator وARM64 build ناجحان.
 - Commit قبول 14E: `9d266e333455182c6556516e0ddf30b39268c1ca`.
 - Phase 14B أضافت Plugin inventory وcomponent descriptors. كانت ملفات `agents/*.md` و`commands/*.md` تسجل كـ`inspect_only` دون قراءة Frontmatter.
 
@@ -47,14 +48,17 @@
 - قبل التشغيل يتحقق من Plugin-relative path، ويرفض symlinks، ويطابق الحجم وSHA-256 مع descriptor المثبت، ثم يعيد تحليل Frontmatter من الملف نفسه.
 - جميع الأدوات الممنوحة هي تقاطع `tools` المعلن مع الأدوات القابلة للتنفيذ في جلسة الأب، ثم تزال `disallowedTools`. التنفيذ يمر عبر `ToolRegistryCallGateway` الأب حتى تبقى موافقات KELIVO والصلاحيات الحالية هي المرجع النهائي.
 - لا يقرأ أو يشغّل `hooks` أو `mcpServers` أو `permissionMode` أو ملفات Commands.
-- حدود التنفيذ: 25 جولة، 64 استدعاء أداة، 300 ثانية، 64 KiB للمدخل والمخرج، 256 KiB لملف Agent، وإلغاء عند timeout أو تجاوز الحدود.
+- التنفيذ يمر عبر `plugin_agent_list` و`plugin_agent_execute`، مع موافقة يدوية لكل تشغيل حتى في Full Access.
+- يجب أن تكون حالة Parent Plugin `enabled`؛ حالة `installed` وحدها لا تتيح اكتشاف Agent أو تشغيله.
+- جلسة الطفل لا تتجاوز أدوات جلسة الأب، وتعود استدعاءات الأدوات عبر Gateway الأب حتى تُطبّق صلاحيات المحادثة الأصلية.
+- حدود التنفيذ: 25 جولة، 64 استدعاء أداة، 300 ثانية، 64 KiB للمدخل/المخرج، 256 KiB لملف Agent، و512 KiB إجمالي نواتج الأدوات.
 
-**الحالة:** Agent executor مربوط بأدوات المحادثة، ويقبل Plugins في حالتي `installed` و`enabled` فقط؛ المكون يظل `inspect_only` في السجل، والتنفيذ يظل لكل مرة بعد موافقة منفصلة. نتيجة CI للشريحة الحالية ما زالت قيد التحقق. Hooks registry وHook runtime وسياسة failure isolation وباقي معايير 14F ما زالت غير مكتملة.
+**الحالة:** CI #239 أثبت نجاح Flutter Analyze و330 Android JVM/Robolectric وPhase 13P Emulator وARM64 APK. بوابة Phase 14F المتخصصة فيه تظل parser فقط، وليست اختباراً مباشراً لـAgent runtime. الشريحة الحالية تضيف `AgentHandoffEnvelope` بإصدار schema ثابت يتضمن هوية Plugin/Agent وبصمة المصدر والمهمة والنتيجة وبصمتها والوقت والاستخدام وحالات denied/failed/cancelled/timed_out، ويُحفظ داخل ناتج ToolCall الموجود دون قاعدة بيانات موازية. كما يُربط إلغاء الطلب بإلغاء Generation الأب. قبول هذه الشريحة ينتظر CI على commit التغيير. Hooks registry وHook runtime وسياسة failure isolation وباقي معايير 14F ما زالت غير مكتملة.
 
 ## 5. ما لم يُنفذ بعد
 
-- عرض تقدم Agent تفصيلياً في UI وربط أحداث الجولات والأدوات بالرسالة؛ حالياً تظهر العملية عبر سجل استدعاء الأداة والنتيجة النهائية.
-- structured handoff durable result/artifact contracts وربط سياق Agent الأب/الفرعي.
+- عرض تقدم Agent تفصيلياً في UI وربط أحداث الجولات والأدوات بالرسالة؛ حالياً يظهر ناتج التفويض بعد اكتمال Agent عبر ToolCall.
+- ربط artifact references مع Artifact Ledger الفعلي؛ عقد handoff الحالي يدعم قائمة مراجع موثقة لكنها فارغة إلى أن يُربط مصدر artifacts.
 - إلغاء موحد مرتبط بدورة Generation Run وإظهار تقدم Agent في UI.
 - bounded nested-agent orchestration؛ لا يسمح التنفيذ الحالي بإنشاء Agent فرعي.
 - Hook registry وترتيب الأحداث وسياسة failure isolation، مع إبقاء كل Hook معطلاً افتراضياً.

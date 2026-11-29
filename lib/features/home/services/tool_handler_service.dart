@@ -17,6 +17,7 @@ import '../../../core/models/chat_message.dart';
 import '../../../core/models/model_spec.dart';
 import '../../../core/models/reasoning_request.dart';
 import '../../../core/models/extension_record.dart';
+import '../../../core/models/agent_handoff.dart';
 import '../../../core/models/plugin_component.dart';
 import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/environment_provider.dart';
@@ -849,10 +850,7 @@ class ToolHandlerService {
             final plugins = await extensionRegistry.list(kind: 'plugin');
             final agents = <Map<String, Object?>>[];
             for (final plugin in plugins) {
-              if (plugin.status != ExtensionLifecycleStatus.enabled &&
-                  plugin.status != ExtensionLifecycleStatus.installed) {
-                continue;
-              }
+              if (plugin.status != ExtensionLifecycleStatus.enabled) continue;
               final components = await extensionRegistry.componentsForPlugin(
                 plugin.id,
               );
@@ -929,11 +927,10 @@ class ToolHandlerService {
                 contextProvider.read<ExtensionRegistryRepository>();
             final plugin = await extensionRegistry.get('plugin', pluginId);
             if (plugin == null ||
-                (plugin.status != ExtensionLifecycleStatus.enabled &&
-                    plugin.status != ExtensionLifecycleStatus.installed)) {
+                plugin.status != ExtensionLifecycleStatus.enabled) {
               throw const AgentExecutionException(
                 'agent_plugin_not_enabled',
-                'The selected Plugin must be installed and explicitly enabled before its Agents can execute.',
+                'The selected Plugin must be explicitly enabled before its Agents can execute.',
               );
             }
             final matchingComponents =
@@ -971,15 +968,53 @@ class ToolHandlerService {
                 'max_turns and timeout_seconds must be integers.',
               );
             }
-            final execution = await const AgentExecutor().execute(
-              pluginRoot: pluginRoot,
-              component: component,
-              task: task,
-              structuredInput: structuredInput,
-              config: activeProvider,
-              modelId: activeModelId,
-              parentGateway: parentGateway,
-              authorize: (preview) async {
+            final handoffStartedAt = DateTime.now().toUtc();
+            final rawHandoffId = toolCallId?.trim() ?? '';
+            final handoffId = rawHandoffId.isNotEmpty &&
+                    rawHandoffId.length <= 160 &&
+                    !rawHandoffId.codeUnits.any(
+                      (unit) => unit < 0x20 || unit == 0x7f,
+                    )
+                ? rawHandoffId
+                : const Uuid().v4();
+            final taskSha256 = AgentHandoffEnvelope.digestText(task);
+
+            AgentHandoffEnvelope failureHandoff({
+              required AgentHandoffStatus status,
+              required String code,
+              required String message,
+            }) {
+              final finishedAt = DateTime.now().toUtc();
+              return AgentHandoffEnvelope(
+                handoffId: handoffId,
+                status: status,
+                pluginId: plugin.id,
+                pluginName: plugin.name,
+                agentName: component.name,
+                sourceSha256: component.digest,
+                taskSha256: taskSha256,
+                taskCharacters: task.length,
+                resultText: '',
+                startedAtUtc: handoffStartedAt,
+                finishedAtUtc: finishedAt,
+                turns: 0,
+                toolCalls: 0,
+                durationMs: finishedAt.difference(handoffStartedAt).inMilliseconds,
+                errorCode: code,
+                errorMessage: message,
+              );
+            }
+
+            try {
+              final execution = await const AgentExecutor().execute(
+                pluginRoot: pluginRoot,
+                component: component,
+                task: task,
+                structuredInput: structuredInput,
+                config: activeProvider,
+                modelId: activeModelId,
+                parentGateway: parentGateway,
+                authorize: (preview) async {
                 await permission.authorize(
                   needed: true,
                   requireManualApproval: true,
@@ -1014,8 +1049,7 @@ class ToolHandlerService {
                       candidate.sizeBytes == component.sizeBytes,
                 );
                 if (refreshedPlugin == null ||
-                    (refreshedPlugin.status != ExtensionLifecycleStatus.enabled &&
-                        refreshedPlugin.status != ExtensionLifecycleStatus.installed) ||
+                    refreshedPlugin.status != ExtensionLifecycleStatus.enabled ||
                     unchangedAgent.length != 1) {
                   throw const AgentExecutionException(
                     'agent_plugin_changed_during_approval',
@@ -1028,18 +1062,69 @@ class ToolHandlerService {
               maxTurnsOverride: args['max_turns'] is int
                   ? args['max_turns'] as int
                   : null,
-              timeoutSeconds: args['timeout_seconds'] is int
-                  ? args['timeout_seconds'] as int
-                  : 60,
-            );
-            return jsonEncode(<String, Object?>{
-              'status': 'completed',
-              'agent_name': execution.agentName,
-              'result': execution.text,
-              'tool_calls': execution.toolCalls,
-              'turns': execution.turns,
-              'duration_ms': execution.duration.inMilliseconds,
-            });
+                timeoutSeconds: args['timeout_seconds'] is int
+                    ? args['timeout_seconds'] as int
+                    : 60,
+              );
+              return AgentHandoffEnvelope(
+                handoffId: handoffId,
+                status: AgentHandoffStatus.succeeded,
+                pluginId: plugin.id,
+                pluginName: plugin.name,
+                agentName: execution.agentName,
+                sourceSha256: component.digest,
+                taskSha256: taskSha256,
+                taskCharacters: task.length,
+                resultText: execution.text,
+                startedAtUtc: handoffStartedAt,
+                finishedAtUtc: DateTime.now().toUtc(),
+                turns: execution.turns,
+                toolCalls: execution.toolCalls,
+                durationMs: execution.duration.inMilliseconds,
+              ).encode();
+            } on AgentExecutionException catch (error) {
+              final status = switch (error.code) {
+                'agent_timeout' => AgentHandoffStatus.timedOut,
+                'agent_execution_denied' => AgentHandoffStatus.denied,
+                _ => AgentHandoffStatus.failed,
+              };
+              return failureHandoff(
+                status: status,
+                code: error.code,
+                message: error.message,
+              ).encode();
+            } on ToolPermissionException catch (error) {
+              final denied = error.code == 'approval_denied' ||
+                  error.code == 'manual_approval_required';
+              return failureHandoff(
+                status: denied
+                    ? AgentHandoffStatus.denied
+                    : AgentHandoffStatus.failed,
+                code: error.code,
+                message: denied
+                    ? 'The user did not approve this Agent execution.'
+                    : 'Agent execution was stopped by a permission check.',
+              ).encode();
+            } on StateError catch (error) {
+              final cancelled = error.message == 'tool_call_cancelled';
+              return failureHandoff(
+                status: cancelled
+                    ? AgentHandoffStatus.cancelled
+                    : AgentHandoffStatus.failed,
+                code: cancelled
+                    ? 'agent_cancelled'
+                    : 'agent_execution_state_error',
+                message: cancelled
+                    ? 'The parent generation was cancelled.'
+                    : 'Agent execution stopped before completing the handoff.',
+              ).encode();
+            } on Object {
+              return failureHandoff(
+                status: AgentHandoffStatus.failed,
+                code: 'agent_execution_failed',
+                message: 'Agent execution failed safely before completing the handoff.',
+              ).encode();
+            }
           }
 
           if (name == SkillExecutionToolNames.execute) {

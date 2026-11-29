@@ -1,6 +1,6 @@
 # PHASE 14 — Universal Skills, Plugins, Tools & Agent Orchestration
 
-**الحالة المرجعية — 29 نوفمبر 2026:** Phase 14A (#162) و14B (#164) و14C (#199) و14D (#204) و14E (#233) مقبولة. محلّل Plugin Agent/Command اجتاز CI #235. أُضيف الآن مسار `plugin_agent_list` و`plugin_agent_execute` إلى المحادثة على `main`: Agent source verified، child Tool Registry session محدودة، موافقة صريحة لكل تشغيل، وقيود للوقت والجولات واستدعاءات الأدوات والمخرجات. Hooks وPlugin Commands ما زالت غير قابلة للتنفيذ.
+**الحالة المرجعية — 29 نوفمبر 2026 بعد CI #239:** Phase 14A (#162) و14B (#164) و14C (#199) و14D (#204) و14E (#233) مقبولة. Agent executor و`plugin_agent_list` و`plugin_agent_execute` اجتازوا تحليل المصدر والبناء العام وAndroid ARM64 في #239، مع ملاحظة أن البوابة المتخصصة فيه تتحقق من parser لا من تشغيل Agent runtime. الشريحة التالية على `main` تضيف Structured Handoff versioned، تقصر Plugins على الحالة `enabled`، وتربط إلغاء Agent بإلغاء Generation الأب. Hooks وPlugin Commands ما زالت غير قابلة للتنفيذ.
 **خط الأساس:** 9abb9dcc40881b005902265fdbd86d93248cb906 — KELIVO 1.3.4+84، Flutter 3.47.6، Android ARM64.
 **المبدأ:** تطوير الأنظمة القائمة وإضافة adapters مستقلة؛ لا استبدال النواة ولا إدخال Runtime إلزامي غير مناسب لـAndroid.
 

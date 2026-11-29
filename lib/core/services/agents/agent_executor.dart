@@ -71,7 +71,7 @@ final class AgentExecutor {
   static const int maxAgentFileBytes = 256 * 1024;
   static const int maxTaskCharacters = 8192;
   static const int maxInputBytes = 64 * 1024;
-  static const int maxOutputCharacters = 64 * 1024;
+  static const int maxOutputBytes = 64 * 1024;
   static const int maxPromptBodyBytes = 64 * 1024;
   static const int maxAggregateToolOutputBytes = 512 * 1024;
   static const int maxTurns = 25;
@@ -215,6 +215,11 @@ final class AgentExecutor {
     var toolCalls = 0;
     var aggregateToolOutputBytes = 0;
     final output = StringBuffer();
+    var outputBytes = 0;
+    final cancellation = ToolCallCancellation.current;
+    final unregisterCancellation = cancellation?.onCancel(() {
+      ChatApiService.cancelRequest(requestId);
+    });
     final timeout = Timer(Duration(seconds: timeoutSeconds), () {
       timedOut = true;
       ChatApiService.cancelRequest(requestId);
@@ -305,7 +310,8 @@ final class AgentExecutor {
           }
         } else if (chunk is TextDelta) {
           output.write(chunk.text);
-          if (output.length > maxOutputCharacters) {
+          outputBytes += utf8.encode(chunk.text).length;
+          if (outputBytes > maxOutputBytes) {
             ChatApiService.cancelRequest(requestId);
             throw const AgentExecutionException(
               'agent_output_too_large',
@@ -325,10 +331,18 @@ final class AgentExecutor {
       }
       rethrow;
     } finally {
+      unregisterCancellation?.call();
       timeout.cancel();
       if (timedOut) ChatApiService.cancelRequest(requestId);
     }
 
+    if (timedOut) {
+      throw const AgentExecutionException(
+        'agent_timeout',
+        'Agent execution exceeded its time budget.',
+      );
+    }
+    ToolCallCancellation.current?.throwIfCancelled();
     return AgentExecutionResult(
       agentName: parsed.name,
       text: output.toString().trim(),
