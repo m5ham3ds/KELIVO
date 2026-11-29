@@ -499,7 +499,7 @@ final class AgentExecutor {
       return List<String>.unmodifiable(rawValue.cast<String>());
     }
     throw AgentExecutionException(
-      'agent_frontmatter_${field}_invalid',
+      'agent_frontmatter_${field.toLowerCase()}_invalid',
       'Agent $field frontmatter must be a string or a string list.',
     );
   }
@@ -508,7 +508,7 @@ final class AgentExecutor {
     if (value == null) return null;
     if (value is! int || value < 1) {
       throw AgentExecutionException(
-        'agent_frontmatter_${field}_invalid',
+        'agent_frontmatter_${field.toLowerCase()}_invalid',
         'Agent $field frontmatter must be a positive integer.',
       );
     }
