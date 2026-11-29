@@ -17,6 +17,7 @@ import '../../../core/models/chat_message.dart';
 import '../../../core/models/model_spec.dart';
 import '../../../core/models/reasoning_request.dart';
 import '../../../core/models/extension_record.dart';
+import '../../../core/models/plugin_component.dart';
 import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/environment_provider.dart';
 import '../../../core/providers/mcp_provider.dart';
