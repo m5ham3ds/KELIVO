@@ -27,9 +27,9 @@
 - APK Artifact ID: `15282517011`.
 - Build report Artifact ID: `15281734369`.
 - Raw diagnostics Artifact ID: `15281918913`.
-- [APK ARM64](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429/artifacts/15278179763).
-- [Build report](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429/artifacts/15277899411).
-- [Raw diagnostics](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429/artifacts/15279065608).
+- [APK ARM64](https://github.com/m5ham3ds/KELIVO/actions/runs/46190857252/artifacts/15282517011).
+- [Build report](https://github.com/m5ham3ds/KELIVO/actions/runs/46190857252/artifacts/15281734369).
+- [Raw diagnostics](https://github.com/m5ham3ds/KELIVO/actions/runs/46190857252/artifacts/15281918913).
 
 **حدود التحقق:** لا يشغّل الـworkflow كامل Flutter root unit/widget suite ولا جميع runners التاريخية لـ13E–13O. محاكي Android لا يثبت Force Stop على هاتف فعلي أو عزل PRoot على مستوى Kernel. عند غياب `android/key.properties` يستخدم CI debug signing fallback؛ هذا APK للاختبار وليس مفتاح نشر متجر.
 
@@ -80,23 +80,26 @@
 
 ## دليل البناء الأحدث — CI #235
 
-[GitHub Actions #233](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429) اكتمل بنجاح على commit `9d266e333455182c6556516e0ddf30b39268c1ca`.
+[GitHub Actions #235](https://github.com/m5ham3ds/KELIVO/actions/runs/46190857252) اكتمل بنجاح على commit `18b634261730e7252a831a77f8d6751dc515a72a`.
 
-- وظيفة البناء اجتازت **42/42 خطوة ناجحة**، ووظيفة التقرير **9/9 خطوات ناجحة**.
-- Flutter Analyze وEnvironment وPhase 14A–14E وGemini/OAuth وMCP/STDIO والحزم المحلية: نجاح.
-- Android JVM/Robolectric ومحاكي Phase 13P: نجاح.
-- بناء APK ARM64 والتحقق من ABI وSHA-256 ورفع Artifact: نجاح.
+- وظيفة Android audit/build اجتازت **43/43 خطوة**.
+- وظيفة جمع السجلات والتقرير اجتازت **9/9 خطوات**.
+- Phase 14F Plugin Agent/Command parser وPhase 14E وAndroid JVM/Robolectric ومحاكي Phase 13P: نجاح.
+- ARM64 APK build وفحص ABI وSHA-256 ورفع Artifact: نجاح.
 
-**APK — CI #233**
-- الحجم: 41,951,527 bytes.
+**APK — CI #235**
+- الاسم: `Kelivo-Android-arm64-v8a-1.3.4+84-release.apk`.
+- الحجم: 41,959,707 bytes.
 - ABI: `arm64-v8a` فقط.
-- SHA-256: `37bfb347c75d7298bca4f872d4affcfe1970a80473a8d21e67602ca4448dee3c`.
-- APK Artifact ID: `15278179763`.
-- [APK ARM64](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429/artifacts/15278179763).
-- [Build report](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429/artifacts/15277899411).
-- [Raw diagnostics](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429/artifacts/15279065608).
+- SHA-256: `298e05cfe7db1e41e1902c874263e6a84bdb3081d89e42688bfbd7104d064794`.
+- APK Artifact ID: `15282517011`.
+- Build report Artifact ID: `15281734369`.
+- Raw diagnostics Artifact ID: `15281918913`.
+- [APK ARM64](https://github.com/m5ham3ds/KELIVO/actions/runs/46190857252/artifacts/15282517011).
+- [Build report](https://github.com/m5ham3ds/KELIVO/actions/runs/46190857252/artifacts/15281734369).
+- [Raw diagnostics](https://github.com/m5ham3ds/KELIVO/actions/runs/46190857252/artifacts/15281918913).
 
-**قيد مستقل:** نجاح البناء لا يثبت أن APK يحدّث نسخة مثبتة؛ مانع التوقيع الثابت واختبار `adb install -r` ما زالا مفتوحين في التقرير المخصص.
+**قيد مستقل:** هذا البناء debug-signed ما لم يُضبط مفتاح نشر دائم في CI؛ نجاح APK build لا يثبت إمكانية التحديث فوق نسخة مثبتة أو نشره على المتجر.
 
 ## سجل بناء سابق — CI #175
 

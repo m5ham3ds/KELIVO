@@ -16,6 +16,7 @@ import '../../../core/models/message_part.dart';
 import '../../../core/models/chat_message.dart';
 import '../../../core/models/model_spec.dart';
 import '../../../core/models/reasoning_request.dart';
+import '../../../core/models/extension_record.dart';
 import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/environment_provider.dart';
 import '../../../core/providers/mcp_provider.dart';
@@ -41,6 +42,8 @@ import '../../../core/services/skills/skill_execution_permissions.dart';
 import '../../../core/services/skills/skill_frontmatter.dart';
 import '../../../core/services/extensions/extension_operation_repository.dart';
 import '../../../core/services/extensions/extension_registry_repository.dart';
+import '../../../core/services/extensions/agent_execution_tools.dart';
+import '../../../core/services/agents/agent_executor.dart';
 import '../../../core/services/extensions/skill_composition_tools.dart';
 import '../../../core/services/packages/package_manager_service.dart';
 import '../../../core/services/packages/package_manager_tools.dart';
@@ -61,6 +64,7 @@ import '../../../core/services/video_hybrid/video_hybrid_workflow_tools.dart';
 import '../../../core/services/video_quality/video_quality_service.dart';
 import '../../../core/services/video_quality/video_quality_tools.dart';
 import '../../../core/database/extension_entity_store.dart';
+import '../../../utils/app_directories.dart';
 import '../../../core/services/mcp/mcp_tool_service.dart';
 import '../../../core/services/memory/memory_pipeline.dart';
 import '../../../core/services/memory/memory_tools.dart';
@@ -433,6 +437,7 @@ class ToolHandlerService {
     if (supportsTools) {
       toolDefs.addAll(ExtensionCommandToolCatalog.definitions());
       toolDefs.addAll(SkillCompositionToolCatalog.definitions());
+      toolDefs.addAll(AgentExecutionToolCatalog.definitions());
       // Skill execution needs a real workspace context (a selected project or
       // a private per-conversation scratch workspace), plus a registered and
       // ready sandboxed PRoot runtime. Never expose it in skills-only mode.
@@ -725,6 +730,9 @@ class ToolHandlerService {
     String? conversationId,
     McpToolRouteSnapshot? mcpRouteSnapshot,
     WorkspaceToolContext? workspaceContext,
+    ToolRegistrySession? registrySession,
+    ProviderConfig? providerConfig,
+    String? modelId,
   }) {
     final mcp = contextProvider.read<McpProvider>();
     final toolSvc = contextProvider.read<McpToolService>();
@@ -829,10 +837,161 @@ class ToolHandlerService {
 
     final workspaceTools = workspaceContext == null ? null : _workspaceTools();
 
-    return (name, args, {toolCallId}) async {
+    late final ToolCallHandler handler;
+    handler = (name, args, {toolCallId}) async {
       final permission = permissionFor(name, toolCallId);
       Future<Object?> execute() async {
         try {
+          if (name == AgentExecutionToolNames.list) {
+            final extensionRegistry =
+                contextProvider.read<ExtensionRegistryRepository>();
+            final plugins = await extensionRegistry.list(kind: 'plugin');
+            final agents = <Map<String, Object?>>[];
+            for (final plugin in plugins) {
+              if (plugin.status != ExtensionLifecycleStatus.enabled) continue;
+              final components = await extensionRegistry.componentsForPlugin(
+                plugin.id,
+              );
+              for (final component in components) {
+                final metadata = component.promptMetadata;
+                if (component.kind != 'agent' ||
+                    component.status != 'inspect_only' ||
+                    metadata?['parseStatus'] != 'valid') {
+                  continue;
+                }
+                agents.add(<String, Object?>{
+                  'plugin_id': plugin.id,
+                  'plugin_name': plugin.name,
+                  'agent_name': component.name,
+                  if (metadata?['description'] is String)
+                    'description': metadata!['description'],
+                  'source_digest': component.digest,
+                });
+                if (agents.length >= 128) break;
+              }
+              if (agents.length >= 128) break;
+            }
+            return jsonEncode(<String, Object?>{
+              'agents': agents,
+              'count': agents.length,
+              'execution_policy':
+                  'Every Agent run requires a fresh explicit approval.',
+            });
+          }
+
+          if (name == AgentExecutionToolNames.execute) {
+            final activeSession = registrySession;
+            final activeProvider = providerConfig;
+            final activeModelId = modelId?.trim() ?? '';
+            if (activeSession == null ||
+                activeProvider == null ||
+                activeModelId.isEmpty) {
+              throw const AgentExecutionException(
+                'agent_execution_context_unavailable',
+                'The current generation has no captured Tool Registry session or provider context.',
+              );
+            }
+            final pluginId = (args['plugin_id'] ?? '').toString().trim();
+            final agentName = (args['agent_name'] ?? '').toString().trim();
+            final task = (args['task'] ?? '').toString();
+            if (pluginId.isEmpty || agentName.isEmpty || task.trim().isEmpty) {
+              throw const AgentExecutionException(
+                'agent_execution_arguments_invalid',
+                'plugin_id, agent_name and task are required.',
+              );
+            }
+            final rawInput = args['structured_input'];
+            if (rawInput != null && rawInput is! Map) {
+              throw const AgentExecutionException(
+                'agent_execution_input_invalid',
+                'structured_input must be a JSON object.',
+              );
+            }
+            final structuredInput = rawInput == null
+                ? const <String, Object?>{}
+                : Map<String, Object?>.from(rawInput as Map);
+            final extensionRegistry =
+                contextProvider.read<ExtensionRegistryRepository>();
+            final plugin = await extensionRegistry.get('plugin', pluginId);
+            if (plugin == null ||
+                plugin.status != ExtensionLifecycleStatus.enabled) {
+              throw const AgentExecutionException(
+                'agent_plugin_not_enabled',
+                'The selected Plugin must be installed and explicitly enabled before its Agents can execute.',
+              );
+            }
+            final matchingComponents =
+                (await extensionRegistry.componentsForPlugin(pluginId))
+                    .where(
+                      (component) =>
+                          component.kind == 'agent' &&
+                          component.name == agentName,
+                    )
+                    .toList(growable: false);
+            if (matchingComponents.length != 1) {
+              throw const AgentExecutionException(
+                'agent_component_not_found',
+                'The requested Agent is not present exactly once in the enabled Plugin.',
+              );
+            }
+            final component = matchingComponents.single;
+            final pluginRoot = Directory(
+              p.join(
+                (await AppDirectories.getPluginsDirectory()).path,
+                pluginId,
+              ),
+            );
+            final parentGateway = ToolRegistryCallGateway(
+              session: activeSession,
+              delegate: handler,
+              expectedAdapterSnapshot: activeSession.adapterSnapshot,
+            );
+            final execution = await const AgentExecutor().execute(
+              pluginRoot: pluginRoot,
+              component: component,
+              task: task,
+              structuredInput: structuredInput,
+              config: activeProvider,
+              modelId: activeModelId,
+              parentGateway: parentGateway,
+              authorize: (preview) async {
+                await permission.authorize(
+                  needed: true,
+                  requireManualApproval: true,
+                  arguments: <String, dynamic>{
+                    'plugin_id': plugin.id,
+                    'plugin_name': plugin.name,
+                    'agent_name': component.name,
+                    'task': task,
+                    'allowed_tools': preview.allowedToolNames,
+                    'max_turns': preview.maxTurns,
+                    'timeout_seconds': preview.timeoutSeconds,
+                    'source_file': component.relativePath,
+                    'source_digest': component.digest,
+                  },
+                  requestedPath: component.relativePath,
+                  realTarget: component.digest,
+                );
+                permission.check();
+                return true;
+              },
+              maxTurnsOverride: args['max_turns'] is int
+                  ? args['max_turns'] as int
+                  : null,
+              timeoutSeconds: args['timeout_seconds'] is int
+                  ? args['timeout_seconds'] as int
+                  : 60,
+            );
+            return jsonEncode(<String, Object?>{
+              'status': 'completed',
+              'agent_name': execution.agentName,
+              'result': execution.text,
+              'tool_calls': execution.toolCalls,
+              'turns': execution.turns,
+              'duration_ms': execution.duration.inMilliseconds,
+            });
+          }
+
           if (name == SkillExecutionToolNames.execute) {
             final workspace = workspaceContext;
             if (workspace == null || workspace.skillsOnly) {
@@ -2163,6 +2322,7 @@ class ToolHandlerService {
         metadata: {...?client.metadata, 'toolPermission': 'fullAccess'},
       );
     };
+    return handler;
   }
 
   /// Handle memory tool calls (§10).

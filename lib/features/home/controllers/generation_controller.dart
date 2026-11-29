@@ -163,6 +163,9 @@ class GenerationController {
     String? conversationId,
     McpToolRouteSnapshot? mcpRouteSnapshot,
     WorkspaceToolContext? workspaceContext,
+    ToolRegistrySession? registrySession,
+    ProviderConfig? providerConfig,
+    String? modelId,
   }) {
     return toolHandlerService.buildToolCallHandler(
       settings,
@@ -172,6 +175,9 @@ class GenerationController {
       conversationId: conversationId,
       mcpRouteSnapshot: mcpRouteSnapshot,
       workspaceContext: workspaceContext,
+      registrySession: registrySession,
+      providerConfig: providerConfig,
+      modelId: modelId,
     );
   }
 

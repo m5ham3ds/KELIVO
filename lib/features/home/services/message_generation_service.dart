@@ -745,6 +745,9 @@ class MessageGenerationService {
             conversationId: currentConversation?.id,
             mcpRouteSnapshot: mcpRouteSnapshot,
             workspaceContext: workspaceContext,
+            registrySession: packed.toolRegistrySession,
+            providerConfig: cfg,
+            modelId: modelId,
           )
         : null;
     final onToolCall = legacyOnToolCall == null

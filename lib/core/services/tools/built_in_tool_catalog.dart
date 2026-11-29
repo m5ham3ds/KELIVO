@@ -5,6 +5,7 @@ import '../../services/search/web_fetch_tool_service.dart';
 import '../../../features/home/services/local_tools_service.dart';
 import '../workspace/workspace_tools_service.dart';
 import '../extensions/extension_command_tools.dart';
+import '../extensions/agent_execution_tools.dart';
 import '../extensions/skill_composition_tools.dart';
 import '../extensions/skill_execution_tools.dart';
 import '../packages/package_manager_tools.dart';
@@ -94,6 +95,15 @@ abstract final class BuiltInToolCatalog {
       );
     }
     for (final definition in SkillCompositionToolCatalog.definitions()) {
+      out.add(
+        BuiltInToolCatalogEntry(
+          name: _toolName(definition)!,
+          defaultDefinition: definition,
+          group: BuiltInToolGroup.local,
+        ),
+      );
+    }
+    for (final definition in AgentExecutionToolCatalog.definitions()) {
       out.add(
         BuiltInToolCatalogEntry(
           name: _toolName(definition)!,

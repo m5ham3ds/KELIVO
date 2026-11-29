@@ -8,7 +8,9 @@ import 'package:uuid/uuid.dart';
 
 import '../../models/plugin_component.dart';
 import '../../models/plugin_prompt_descriptor.dart';
+import '../extensions/agent_execution_tools.dart';
 import '../../providers/model_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../api/chat_api_service.dart';
 import '../api/stream/stream_chunk.dart';
 import '../api/tool_call_cancellation.dart';
@@ -71,6 +73,8 @@ final class AgentExecutor {
   static const int maxTaskCharacters = 8192;
   static const int maxInputBytes = 64 * 1024;
   static const int maxOutputCharacters = 64 * 1024;
+  static const int maxPromptBodyBytes = 64 * 1024;
+  static const int maxAggregateToolOutputBytes = 512 * 1024;
   static const int maxTurns = 25;
   static const int maxTimeoutSeconds = 300;
   static const int maxToolCalls = 64;
@@ -118,6 +122,12 @@ final class AgentExecutor {
     }
 
     final source = await _readVerifiedAgentFile(pluginRoot, component);
+    if (utf8.encode(source.promptBody).length > maxPromptBodyBytes) {
+      throw const AgentExecutionException(
+        'agent_prompt_body_too_large',
+        'Agent prompt body exceeds the 64 KiB execution limit.',
+      );
+    }
     final parsed = source.descriptor;
     if (parsed.parseStatus != 'valid' || !parsed.hasFrontmatter) {
       throw const AgentExecutionException(
@@ -145,7 +155,25 @@ final class AgentExecutor {
       parsed.frontmatter['maxTurns'],
       'maxTurns',
     );
-    final resolvedTurns = maxTurnsOverride ?? frontmatterTurns ?? 8;
+    if (frontmatterTurns != null &&
+        (frontmatterTurns < 1 || frontmatterTurns > maxTurns)) {
+      throw const AgentExecutionException(
+        'agent_frontmatter_turn_budget_invalid',
+        'Agent frontmatter maxTurns must be between 1 and 25.',
+      );
+    }
+    if (maxTurnsOverride != null &&
+        (maxTurnsOverride < 1 || maxTurnsOverride > maxTurns)) {
+      throw const AgentExecutionException(
+        'agent_turn_budget_invalid',
+        'Agent maxTurns override must be between 1 and 25.',
+      );
+    }
+    final declaredTurnCap = frontmatterTurns ?? 8;
+    final resolvedTurns = maxTurnsOverride == null ||
+            maxTurnsOverride > declaredTurnCap
+        ? declaredTurnCap
+        : maxTurnsOverride;
     if (resolvedTurns < 1 || resolvedTurns > maxTurns) {
       throw const AgentExecutionException(
         'agent_turn_budget_invalid',
@@ -154,7 +182,10 @@ final class AgentExecutor {
     }
 
     final parentTools = parentGateway.session.executableToolNames;
-    final allowedTools = parentTools.intersection(declaredTools.toSet())
+    final declaredToolSet = declaredTools.toSet()
+      ..remove(AgentExecutionToolNames.list)
+      ..remove(AgentExecutionToolNames.execute);
+    final allowedTools = parentTools.intersection(declaredToolSet)
       ..removeAll(deniedTools);
     final childSession = parentGateway.session.createRestrictedSession(
       allowedToolNames: allowedTools,
@@ -183,6 +214,7 @@ final class AgentExecutor {
     var timedOut = false;
     var turns = 0;
     var toolCalls = 0;
+    var aggregateToolOutputBytes = 0;
     final output = StringBuffer();
     final timeout = Timer(Duration(seconds: timeoutSeconds), () {
       timedOut = true;
@@ -213,11 +245,27 @@ final class AgentExecutor {
               'Agent exceeded its delegated tool-call budget.',
             );
           }
-          return childGateway.call(
+          if (name == AgentExecutionToolNames.list ||
+              name == AgentExecutionToolNames.execute) {
+            throw const AgentExecutionException(
+              'agent_nested_spawn_blocked',
+              'Nested Agent discovery and execution are disabled in this runtime.',
+            );
+          }
+          final toolResult = await childGateway.call(
             name,
             arguments,
             toolCallId: toolCallId,
           );
+          aggregateToolOutputBytes += utf8.encode(_safeEncode(toolResult)).length;
+          if (aggregateToolOutputBytes > maxAggregateToolOutputBytes) {
+            ChatApiService.cancelRequest(requestId);
+            throw const AgentExecutionException(
+              'agent_aggregate_tool_output_exceeded',
+              'Agent exceeded its aggregate tool output budget.',
+            );
+          }
+          return toolResult;
         },
         messages: <Map<String, dynamic>>[
           <String, dynamic>{
@@ -369,7 +417,7 @@ final class AgentExecutor {
       );
     }
     final bytes = await file.readAsBytes();
-    final digest = 'sha256:' + sha256.convert(bytes).toString();
+    final digest = 'sha256:${sha256.convert(bytes)}';
     if (digest != component.digest) {
       throw const AgentExecutionException(
         'agent_source_digest_mismatch',
@@ -452,6 +500,14 @@ final class AgentExecutor {
       );
     }
     return value;
+  }
+
+  static String _safeEncode(Object? value) {
+    try {
+      return jsonEncode(value);
+    } on Object {
+      return value.toString();
+    }
   }
 
   static Map<String, Object?> _freezeInput(Map<String, Object?> input) {

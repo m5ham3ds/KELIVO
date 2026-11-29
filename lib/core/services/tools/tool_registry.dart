@@ -493,7 +493,9 @@ class ToolRegistrySession {
           definition: entry.definition,
           exposure: ToolExposure.direct,
           toolsetIds: entry.toolsetIds,
-          permissionPolicy: entry.permissionPolicy,
+          // The child delegates through the original parent gateway, which
+          // enforces the source entry's permission policy exactly once.
+          permissionPolicy: ToolPermissionPolicy.inheritConversation,
           supportsCancellation: entry.supportsCancellation,
           maxOutputBytes: entry.maxOutputBytes,
           executor: entry.executor,
