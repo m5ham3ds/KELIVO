@@ -1,12 +1,13 @@
 # Phase 14F — Agents, Commands, Hooks & Multi-Agent Orchestration
 
-**الحالة:** بدأت بعد قبول Phase 14E عبر CI #233. أول شريحة هي تحليل metadata لملفات Plugin Agent/Command؛ لا يعني ذلك أن Agent executor أو Hook runtime جاهز.
+**الحالة المرجعية — 29 نوفمبر 2026:** Phase 14F مستمرة. محلّل Plugin Agent/Command metadata اجتاز CI #235. الشريحة التنفيذية الحالية تضيف Agent executor فوق Tool Registry: تحقق من ملف Agent وبصمته ومساره، نطاق أدوات فرعي محصور في صلاحيات الأب، موافقة صريحة، وحدود زمن/جولات/مخرجات. لا يعني ذلك أن Hooks أو Plugin Commands أصبحت قابلة للتنفيذ.
 
 ## 1. خط الأساس
 
 - المستودع: `m5ham3ds/KELIVO`.
 - الفرع: `main`.
-- CI الذي أغلق المرحلة السابقة: [#233](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429).
+- CI قبول Phase 14E: [#233](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429).
+- CI قبول شريحة parser: [#235](https://github.com/m5ham3ds/KELIVO/actions/runs/46190857252) على `main` commit `18b634261730e7252a831a77f8d6751dc515a72a`.
 - Commit قبول 14E: `9d266e333455182c6556516e0ddf30b39268c1ca`.
 - Phase 14B أضافت Plugin inventory وcomponent descriptors. كانت ملفات `agents/*.md` و`commands/*.md` تسجل كـ`inspect_only` دون قراءة Frontmatter.
 
@@ -40,13 +41,23 @@
 - عدم ظهور body في metadata.
 - مجموعة الاختبار تضاف إلى CI كخطوة Phase 14F مستقلة.
 
-**الحالة الحالية:** التنفيذ والاختبارات أضيفت إلى `main`، وقبول هذه الشريحة ينتظر CI بعد commit التنفيذ. لا يُفعّل Agent executor أو Hooks حتى اكتمال قيود الصلاحيات والـhandoff والـtimeout والـrecursion في بقية 14F.
+**التنفيذ الحالي على main:**
+- `ToolRegistrySession.createRestrictedSession` يبني جلسة فرعية من الأدوات المتاحة فعلياً للأب فقط؛ الأدوات المؤجلة لا تظهر قبل تحميلها في جلسة الأب، ولا يمكن للجلسة الفرعية توسيع Toolsets أو قائمة الأدوات.
+- `AgentExecutor` يقرأ فقط مكون Agent من نوع `inspect_only` بعد طلب تنفيذ صريح وموافقة من المضيف.
+- قبل التشغيل يتحقق من Plugin-relative path، ويرفض symlinks، ويطابق الحجم وSHA-256 مع descriptor المثبت، ثم يعيد تحليل Frontmatter من الملف نفسه.
+- جميع الأدوات الممنوحة هي تقاطع `tools` المعلن مع الأدوات القابلة للتنفيذ في جلسة الأب، ثم تزال `disallowedTools`. التنفيذ يمر عبر `ToolRegistryCallGateway` الأب حتى تبقى موافقات KELIVO والصلاحيات الحالية هي المرجع النهائي.
+- لا يقرأ أو يشغّل `hooks` أو `mcpServers` أو `permissionMode` أو ملفات Commands.
+- حدود التنفيذ: 25 جولة، 64 استدعاء أداة، 300 ثانية، 64 KiB للمدخل والمخرج، 256 KiB لملف Agent، وإلغاء عند timeout أو تجاوز الحدود.
+
+**الحالة:** Agent executor الأساسي أضيف إلى `main`؛ قبول هذه الشريحة ينتظر نتيجة CI التلقائية على commit التنفيذ. Hooks registry وHook runtime وسياسة failure isolation وباقي معايير 14F ما زالت غير مكتملة.
 
 ## 5. ما لم يُنفذ بعد
 
-- Agent executor على Tool Registry.
-- structured handoff وsubagent scope.
-- budgets وtimeouts وإلغاء ومحدودية nested agents.
-- least-privilege tool allow-list.
+- ربط استدعاء Agent بواجهة المستخدم ومصدر اختيار Agent داخل دورة المحادثة؛ المنفذ الأساسي متاح كخدمة لكنه لم يُعرّض كأداة عامة بعد.
+- structured handoff durable result/artifact contracts وربط سياق Agent الأب/الفرعي.
+- إلغاء موحد مرتبط بدورة Generation Run وإظهار تقدم Agent في UI.
+- bounded nested-agent orchestration؛ لا يسمح التنفيذ الحالي بإنشاء Agent فرعي.
+- Hook registry وترتيب الأحداث وسياسة failure isolation، مع إبقاء كل Hook معطلاً افتراضياً.
+- موافقة/manifest gates مستقلة لـPlugin Commands وHook commands.
 - Hook registry وترتيب الأحداث وسياسة الفشل.
 - تنفيذ Hooks بعد موافقة مستقلة ومن خلال Runtime القائم.

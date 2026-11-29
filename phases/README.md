@@ -9,24 +9,24 @@
 - **التقرير الملزم:** [ANDROID-APK-IN-PLACE-UPDATE-FAILURE-REPORT-AR.md](ANDROID-APK-IN-PLACE-UPDATE-FAILURE-REPORT-AR.md)
 - **الحالة:** السبب مؤكد؛ الإصلاح لم يُنفّذ بعد؛ جميع معايير القبول في التقرير مطلوبة قبل إغلاق المشكلة.
 
-## أحدث بناء ناجح — CI #233
+## أحدث بناء ناجح — CI #235
 
-[GitHub Actions #233](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429) اكتمل بنجاح على `main` commit `9d266e333455182c6556516e0ddf30b39268c1ca` بتاريخ 28 نوفمبر 2026.
+[GitHub Actions #235](https://github.com/m5ham3ds/KELIVO/actions/runs/46190857252) اكتمل بنجاح على `main` commit `18b634261730e7252a831a77f8d6751dc515a72a` بتاريخ 28 نوفمبر 2026.
 
-- وظيفة Android audit/build: **42/42 خطوة ناجحة**.
+- وظيفة Android audit/build: **43/43 خطوة ناجحة**.
 - وظيفة جمع السجلات وتقرير البناء: **9/9 خطوات ناجحة**.
 - Flutter Analyze والتوطين وEnvironment lifecycle وPhase 14A/14B/14E: نجاح.
 - Gemini/OAuth و14C.4 Remote Skills و13Q/14D real STDIO والحزم المحلية: نجاح.
 - Android JVM/Robolectric وPhase 13P Android Emulator E2E: نجاح.
 - ARM64 APK build وفحص ABI وSHA-256 ورفع APK: نجاح.
 
-**APK — CI #233**
-- الحجم الفعلي: 41,951,527 bytes.
+**APK — CI #235**
+- الحجم الفعلي: 41,959,707 bytes.
 - ABI: `arm64-v8a` فقط.
-- SHA-256: `37bfb347c75d7298bca4f872d4affcfe1970a80473a8d21e67602ca4448dee3c`.
-- APK Artifact ID: `15278179763`.
-- Build report Artifact ID: `15277899411`.
-- Raw diagnostics Artifact ID: `15279065608`.
+- SHA-256: `298e05cfe7db1e41e1902c874263e6a84bdb3081d89e42688bfbd7104d064794`.
+- APK Artifact ID: `15282517011`.
+- Build report Artifact ID: `15281734369`.
+- Raw diagnostics Artifact ID: `15281918913`.
 - [APK ARM64](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429/artifacts/15278179763).
 - [Build report](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429/artifacts/15277899411).
 - [Raw diagnostics](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429/artifacts/15279065608).
@@ -40,7 +40,7 @@
 - **Phase 14E.2:** تكامل جلسة Registry مع دورة المحادثة وGateway اجتاز CI #208.
 - **Phase 14E — assistant Toolsets:** اختيار Toolsets على مستوى المساعد، واجهة Local Tools، والحفظ والنسخ اجتازت CI #227؛ كما نجحت جميع بوابات Android JVM والمحاكي وبناء ARM64.
 - **Phase 14E بالكامل مقبولة:** جميع بوابات Registry/Toolsets/provider parity وconversation binding وAndroid JVM/Robolectric وEmulator وARM64 اجتازت CI #233. البيانات غير الصالحة في conversation binding تفشل مغلقاً إلى core-only.
-- **Phase 14F بدأت:** أول شريحة هي تحليل YAML Frontmatter لملفات Plugin Agents/Commands مع حفظ metadata فقط، دون تنفيذ prompt body أو تشغيل hooks أو منح tools.
+- **Phase 14F مستمرة:** محلّل YAML Frontmatter اجتاز CI #235. يجري الآن بناء Agent executor فوق Tool Registry؛ التنفيذ محصور بقائمة أدوات الأب، مع موافقة صريحة والتحقق من البصمة والحدود. لا Hooks أو Commands تنفيذية حتى الآن.
 - **Phase 14G–14H:** لم تبدأ.
 - **Phase 13P:** Android Emulator E2E ناجح في CI #208؛ لا يعني اختبار Force Stop على هاتف المستخدم.
 - **Phase 13Q:** Backend/lifecycle مقبولة في CI #199، ودليل STDIO الحقيقي والعدائي اجتاز CI #204 وأعيد التحقق في #208؛ لا يُستنتج اكتمال UX الموافقة المرئية من اختبارات Backend.
@@ -56,12 +56,12 @@
 - Parser slice: تحليل محدود للـYAML Frontmatter في `agents/*.md` و`commands/*.md` وتخزين metadata دون prompt body.
 - حقول Plugin agent المتجاهلة رسمياً (`permissionMode`, `hooks`, `mcpServers`, `initialPrompt`) تبقى غير مفعّلة.
 - `tools` و`allowed-tools` لا تتحول إلى grants ولا تستدعي executor.
-- Agent executor وstructured handoff وHook runtime وbudgets/timeout ما زالت خارج هذا التسليم وتحتاج بوابات مستقلة.
-- بوابة parser أضيفت إلى CI التالي.
+- Agent executor الأساسي أضيف إلى `main`: verified Plugin Agent source، restricted child ToolRegistry session، explicit authorization، timeout/turn/tool/output budgets. نتيجة CI لهذا التنفيذ ما زالت معلقة.
+- لا يسمح التنفيذ الحالي بتشغيل Hooks أو Plugin Commands أو إنشاء nested Agents؛ هذه الأعمال ما زالت متبقية.
 
 ## حالة الفروع
 
-- `main` هو الفرع النشط؛ آخر CI مكتمل موثق هو #233 على commit `9d266e333455182c6556516e0ddf30b39268c1ca`. Phase 14E مقبولة وPhase 14F قيد التطوير.
+- `main` هو فرع العمل المستهدف. آخر CI مكتمل قبل شريحة Agent executor هو #235 على commit `18b634261730e7252a831a77f8d6751dc515a72a`. Phase 14E مقبولة وPhase 14F قيد التطوير.
 - الفرع التاريخي `phase-14c5-mrtr-subscriptions` متأخر 13 commit عن `main` ولا يملك commits فريدة غير مدمجة؛ لا يُستخدم للعمل الحالي.
 - لا توجد Pull Requests مفتوحة. لم يُنشأ فرع جديد لهذه المزامنة.
 
@@ -78,7 +78,7 @@
 - [تقرير CI Automation](BUILD_AUTOMATION_REPORT_AR.md)
 - [وصف المنتج](../PRODUCT.md)
 
-## دليل البناء الأحدث — CI #233
+## دليل البناء الأحدث — CI #235
 
 [GitHub Actions #233](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429) اكتمل بنجاح على commit `9d266e333455182c6556516e0ddf30b39268c1ca`.
 

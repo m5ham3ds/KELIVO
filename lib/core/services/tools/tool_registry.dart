@@ -443,6 +443,73 @@ class ToolRegistrySession {
       _directEntries.any((entry) => entry.exposedName == exposedName) ||
       _loadedDeferredNames.contains(exposedName);
 
+  /// Names currently executable in this parent turn. Deferred tools are only
+  /// included after this session has loaded them explicitly.
+  Set<String> get executableToolNames => Set<String>.unmodifiable({
+    for (final entry in _directEntries) entry.exposedName,
+    ..._loadedDeferredNames,
+  });
+
+  /// Creates a child session whose exposed tools are a strict subset of this
+  /// session's currently executable tools. It cannot load additional deferred
+  /// tools or widen the selected Toolsets.
+  ToolRegistrySession createRestrictedSession({
+    required Iterable<String> allowedToolNames,
+  }) {
+    final requested = <String>{};
+    var count = 0;
+    for (final rawName in allowedToolNames) {
+      count++;
+      if (count > 512) {
+        throw const ToolRegistryException(
+          'agent_tool_allowlist_too_large',
+          'A delegated Agent tool allow-list cannot exceed 512 names.',
+        );
+      }
+      final name = rawName.trim();
+      if (_isValidToolName(name)) requested.add(name);
+    }
+
+    final activeEntries = <ToolRegistryEntry>[
+      ..._directEntries,
+      for (final name in _loadedDeferredNames) _deferredEntries[name]!,
+    ];
+    final allowedEntries = activeEntries
+        .where((entry) => requested.contains(entry.exposedName))
+        .toList(growable: false);
+
+    final builder = ToolRegistryBuilder();
+    for (final toolset in _snapshot.toolsets) {
+      builder.registerToolset(toolset);
+    }
+    for (final entry in allowedEntries) {
+      // Loaded deferred tools become direct only inside this child session.
+      // The parent session and its deferred-loading state remain unchanged.
+      builder.register(
+        ToolRegistryEntry(
+          namespace: entry.namespace,
+          name: entry.name,
+          exposedName: entry.exposedName,
+          definition: entry.definition,
+          exposure: ToolExposure.direct,
+          toolsetIds: entry.toolsetIds,
+          permissionPolicy: entry.permissionPolicy,
+          supportsCancellation: entry.supportsCancellation,
+          maxOutputBytes: entry.maxOutputBytes,
+          executor: entry.executor,
+        ),
+      );
+    }
+
+    return builder.build(adapterSnapshot: adapterSnapshot).createSession(
+      selectedToolsets: selectedToolsets,
+      maxDirectTools: maxDirectTools,
+      maxDirectSchemaBytes: maxDirectSchemaBytes,
+      maxDeferredMetadataBytes: 0,
+      maxDirectTokens: maxDirectTokens,
+    );
+  }
+
   Map<String, dynamic> loadDeferredTool(String exposedName) {
     final entry = _deferredEntries[exposedName];
     if (entry == null) {

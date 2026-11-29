@@ -1,6 +1,6 @@
 # PHASE 14 — Universal Skills, Plugins, Tools & Agent Orchestration
 
-**الحالة المرجعية — 27 نوفمبر 2026 بعد CI #208:** Phase 14A (#162) و14B (#164) و14C (#199) و14D (#204) مقبولة. اجتازت اختبارات 14E.1 في CI #206، واجتازت اختبارات تكامل المحادثة 14E.2 في CI #208 على `main` commit `77736b783d55752a35a3aeb3b66b6b6dce7e87f1`. Phase 14E ككل ما زالت قيد التنفيذ؛ لا تبدأ 14F قبل استكمال تكافؤ الأدوات الأصلية وتكامل Toolsets والتعريض المؤجل والميزانيات وبوابات القبول المتبقية.
+**الحالة المرجعية — 29 نوفمبر 2026 بعد CI #235:** Phase 14A (#162) و14B (#164) و14C (#199) و14D (#204) و14E (#233) مقبولة. CI #235 نجح على `main` commit `18b634261730e7252a831a77f8d6751dc515a72a` وأثبت اجتياز محلّل Plugin Agent/Command Frontmatter. Phase 14F قيد التنفيذ: الشريحة التالية هي Agent executor فوق Tool Registry، مع verified source، restricted child session، explicit approval، time/turn/tool/output budgets. لا Hooks أو Plugin Commands تنفيذية حتى الآن.
 **خط الأساس:** 9abb9dcc40881b005902265fdbd86d93248cb906 — KELIVO 1.3.4+84، Flutter 3.47.6، Android ARM64.
 **المبدأ:** تطوير الأنظمة القائمة وإضافة adapters مستقلة؛ لا استبدال النواة ولا إدخال Runtime إلزامي غير مناسب لـAndroid.
 
