@@ -40,7 +40,7 @@
 - **Phase 14E.2:** تكامل جلسة Registry مع دورة المحادثة وGateway اجتاز CI #208.
 - **Phase 14E — assistant Toolsets:** اختيار Toolsets على مستوى المساعد، واجهة Local Tools، والحفظ والنسخ اجتازت CI #227؛ كما نجحت جميع بوابات Android JVM والمحاكي وبناء ARM64.
 - **Phase 14E بالكامل مقبولة:** جميع بوابات Registry/Toolsets/provider parity وconversation binding وAndroid JVM/Robolectric وEmulator وARM64 اجتازت CI #233. البيانات غير الصالحة في conversation binding تفشل مغلقاً إلى core-only.
-- **Phase 14F مستمرة:** محلّل YAML Frontmatter اجتاز CI #235. يجري الآن بناء Agent executor فوق Tool Registry؛ التنفيذ محصور بقائمة أدوات الأب، مع موافقة صريحة والتحقق من البصمة والحدود. لا Hooks أو Commands تنفيذية حتى الآن.
+- **Phase 14F مستمرة:** محلّل YAML Frontmatter اجتاز CI #235. أُضيف `plugin_agent_list` و`plugin_agent_execute` إلى مسار المحادثة: اكتشاف Plugins المثبتة وغير المعطّلة، موافقة يدوية لكل تشغيل، مصدر Agent موثق بالبصمة والمسار، جلسة أدوات فرعية لا تتجاوز أدوات الأب، وحدود التنفيذ. CI #237 كشف تحذيراً بسبب import زائد وتم تحديده للإصلاح في commit التالي. Hooks وPlugin Commands ما زالت غير تنفيذية.
 - **Phase 14G–14H:** لم تبدأ.
 - **Phase 13P:** Android Emulator E2E ناجح في CI #208؛ لا يعني اختبار Force Stop على هاتف المستخدم.
 - **Phase 13Q:** Backend/lifecycle مقبولة في CI #199، ودليل STDIO الحقيقي والعدائي اجتاز CI #204 وأعيد التحقق في #208؛ لا يُستنتج اكتمال UX الموافقة المرئية من اختبارات Backend.
@@ -56,7 +56,7 @@
 - Parser slice: تحليل محدود للـYAML Frontmatter في `agents/*.md` و`commands/*.md` وتخزين metadata دون prompt body.
 - حقول Plugin agent المتجاهلة رسمياً (`permissionMode`, `hooks`, `mcpServers`, `initialPrompt`) تبقى غير مفعّلة.
 - `tools` و`allowed-tools` لا تتحول إلى grants ولا تستدعي executor.
-- Agent executor الأساسي أضيف إلى `main`: verified Plugin Agent source، restricted child ToolRegistry session، explicit authorization، timeout/turn/tool/output budgets. نتيجة CI لهذا التنفيذ ما زالت معلقة.
+- Agent executor مربوط بأداتي `plugin_agent_list` و`plugin_agent_execute` في مسار المحادثة؛ كل تشغيل يتطلب موافقة صريحة مستقلة، والنتائج تمر عبر بوابة Tool Registry وصلاحيات الأب.
 - لا يسمح التنفيذ الحالي بتشغيل Hooks أو Plugin Commands أو إنشاء nested Agents؛ هذه الأعمال ما زالت متبقية.
 
 ## حالة الفروع

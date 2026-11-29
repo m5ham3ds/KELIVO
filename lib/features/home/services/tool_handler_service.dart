@@ -848,7 +848,10 @@ class ToolHandlerService {
             final plugins = await extensionRegistry.list(kind: 'plugin');
             final agents = <Map<String, Object?>>[];
             for (final plugin in plugins) {
-              if (plugin.status != ExtensionLifecycleStatus.enabled) continue;
+              if (plugin.status != ExtensionLifecycleStatus.enabled &&
+                  plugin.status != ExtensionLifecycleStatus.installed) {
+                continue;
+              }
               final components = await extensionRegistry.componentsForPlugin(
                 plugin.id,
               );
@@ -891,9 +894,20 @@ class ToolHandlerService {
                 'The current generation has no captured Tool Registry session or provider context.',
               );
             }
-            final pluginId = (args['plugin_id'] ?? '').toString().trim();
-            final agentName = (args['agent_name'] ?? '').toString().trim();
-            final task = (args['task'] ?? '').toString();
+            final rawPluginId = args['plugin_id'];
+            final rawAgentName = args['agent_name'];
+            final rawTask = args['task'];
+            if (rawPluginId is! String ||
+                rawAgentName is! String ||
+                rawTask is! String) {
+              throw const AgentExecutionException(
+                'agent_execution_arguments_invalid',
+                'plugin_id, agent_name and task must be strings.',
+              );
+            }
+            final pluginId = rawPluginId.trim();
+            final agentName = rawAgentName.trim();
+            final task = rawTask;
             if (pluginId.isEmpty || agentName.isEmpty || task.trim().isEmpty) {
               throw const AgentExecutionException(
                 'agent_execution_arguments_invalid',
@@ -914,7 +928,8 @@ class ToolHandlerService {
                 contextProvider.read<ExtensionRegistryRepository>();
             final plugin = await extensionRegistry.get('plugin', pluginId);
             if (plugin == null ||
-                plugin.status != ExtensionLifecycleStatus.enabled) {
+                (plugin.status != ExtensionLifecycleStatus.enabled &&
+                    plugin.status != ExtensionLifecycleStatus.installed)) {
               throw const AgentExecutionException(
                 'agent_plugin_not_enabled',
                 'The selected Plugin must be installed and explicitly enabled before its Agents can execute.',
@@ -946,6 +961,15 @@ class ToolHandlerService {
               delegate: handler,
               expectedAdapterSnapshot: activeSession.adapterSnapshot,
             );
+            if ((args.containsKey('max_turns') &&
+                    args['max_turns'] is! int) ||
+                (args.containsKey('timeout_seconds') &&
+                    args['timeout_seconds'] is! int)) {
+              throw const AgentExecutionException(
+                'agent_execution_budget_arguments_invalid',
+                'max_turns and timeout_seconds must be integers.',
+              );
+            }
             final execution = await const AgentExecutor().execute(
               pluginRoot: pluginRoot,
               component: component,
@@ -972,6 +996,31 @@ class ToolHandlerService {
                   requestedPath: component.relativePath,
                   realTarget: component.digest,
                 );
+                final refreshedPlugin = await extensionRegistry.get(
+                  'plugin',
+                  pluginId,
+                );
+                final refreshedComponents =
+                    refreshedPlugin == null
+                        ? const <PluginComponentDescriptor>[]
+                        : await extensionRegistry.componentsForPlugin(pluginId);
+                final unchangedAgent = refreshedComponents.where(
+                  (candidate) =>
+                      candidate.kind == 'agent' &&
+                      candidate.name == component.name &&
+                      candidate.relativePath == component.relativePath &&
+                      candidate.digest == component.digest &&
+                      candidate.sizeBytes == component.sizeBytes,
+                );
+                if (refreshedPlugin == null ||
+                    (refreshedPlugin.status != ExtensionLifecycleStatus.enabled &&
+                        refreshedPlugin.status != ExtensionLifecycleStatus.installed) ||
+                    unchangedAgent.length != 1) {
+                  throw const AgentExecutionException(
+                    'agent_plugin_changed_during_approval',
+                    'The Plugin or Agent changed while waiting for approval. Review it again before execution.',
+                  );
+                }
                 permission.check();
                 return true;
               },

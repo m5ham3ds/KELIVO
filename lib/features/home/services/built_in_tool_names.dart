@@ -3,6 +3,7 @@ import '../../../core/services/search/search_tool_service.dart';
 import '../../../core/services/search/web_fetch_tool_service.dart';
 import '../../../core/services/workspace/workspace_tools_service.dart';
 import '../../../core/services/extensions/extension_command_tools.dart';
+import '../../../core/services/extensions/agent_execution_tools.dart';
 import '../../../core/services/extensions/skill_composition_tools.dart';
 import '../../../core/services/extensions/skill_execution_tools.dart';
 import '../../../core/services/packages/package_manager_tools.dart';
@@ -31,6 +32,7 @@ abstract final class BuiltInToolNames {
     ...LocalToolNames.all,
     ...WorkspaceToolsService.toolNames,
     ...ExtensionCommandToolNames.all,
+    ...AgentExecutionToolNames.all,
     SkillCompositionToolNames.compose,
     ...SkillExecutionToolNames.all,
     ...PackageManagerToolNames.all,

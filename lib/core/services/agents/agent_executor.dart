@@ -9,7 +9,6 @@ import 'package:uuid/uuid.dart';
 import '../../models/plugin_component.dart';
 import '../../models/plugin_prompt_descriptor.dart';
 import '../extensions/agent_execution_tools.dart';
-import '../../providers/model_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../api/chat_api_service.dart';
 import '../api/stream/stream_chunk.dart';

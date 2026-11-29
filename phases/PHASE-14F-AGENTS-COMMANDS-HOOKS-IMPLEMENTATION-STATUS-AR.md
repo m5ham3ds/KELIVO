@@ -1,6 +1,6 @@
 # Phase 14F — Agents, Commands, Hooks & Multi-Agent Orchestration
 
-**الحالة المرجعية — 29 نوفمبر 2026:** Phase 14F مستمرة. محلّل Plugin Agent/Command metadata اجتاز CI #235. الشريحة التنفيذية الحالية تضيف Agent executor فوق Tool Registry: تحقق من ملف Agent وبصمته ومساره، نطاق أدوات فرعي محصور في صلاحيات الأب، موافقة صريحة، وحدود زمن/جولات/مخرجات. لا يعني ذلك أن Hooks أو Plugin Commands أصبحت قابلة للتنفيذ.
+**الحالة المرجعية — 29 نوفمبر 2026:** Phase 14F مستمرة. محلّل Plugin Agent/Command metadata اجتاز CI #235. أُضيف Agent executor إلى مسار المحادثة عبر `plugin_agent_list` و`plugin_agent_execute`، مع موافقة صريحة لكل تشغيل، والتحقق من Plugin/Agent وتوقيع المصدر، وتقييد الأدوات بجلسة الأب. CI #237 كشف import زائداً وتمت إزالته في commit التصحيح الجاري التحقق منه. لا Hooks أو Plugin Commands تنفيذية حتى الآن.
 
 ## 1. خط الأساس
 
@@ -49,7 +49,7 @@
 - لا يقرأ أو يشغّل `hooks` أو `mcpServers` أو `permissionMode` أو ملفات Commands.
 - حدود التنفيذ: 25 جولة، 64 استدعاء أداة، 300 ثانية، 64 KiB للمدخل والمخرج، 256 KiB لملف Agent، وإلغاء عند timeout أو تجاوز الحدود.
 
-**الحالة:** Agent executor الأساسي أضيف إلى `main`؛ قبول هذه الشريحة ينتظر نتيجة CI التلقائية على commit التنفيذ. Hooks registry وHook runtime وسياسة failure isolation وباقي معايير 14F ما زالت غير مكتملة.
+**الحالة:** Agent executor مربوط بأدوات المحادثة، ويقبل Plugins في حالتي `installed` و`enabled` فقط؛ المكون يظل `inspect_only` في السجل، والتنفيذ يظل لكل مرة بعد موافقة منفصلة. نتيجة CI للشريحة الحالية ما زالت قيد التحقق. Hooks registry وHook runtime وسياسة failure isolation وباقي معايير 14F ما زالت غير مكتملة.
 
 ## 5. ما لم يُنفذ بعد
 
@@ -58,6 +58,4 @@
 - إلغاء موحد مرتبط بدورة Generation Run وإظهار تقدم Agent في UI.
 - bounded nested-agent orchestration؛ لا يسمح التنفيذ الحالي بإنشاء Agent فرعي.
 - Hook registry وترتيب الأحداث وسياسة failure isolation، مع إبقاء كل Hook معطلاً افتراضياً.
-- موافقة/manifest gates مستقلة لـPlugin Commands وHook commands.
-- Hook registry وترتيب الأحداث وسياسة الفشل.
-- تنفيذ Hooks بعد موافقة مستقلة ومن خلال Runtime القائم.
+- موافقة/manifest gates مستقلة لـPlugin Commands وHook commands، وربطها بالـRuntime القائم دون child process اعتباطي.
