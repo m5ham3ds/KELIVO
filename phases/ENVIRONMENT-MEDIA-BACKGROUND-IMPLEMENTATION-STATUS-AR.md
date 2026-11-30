@@ -67,3 +67,8 @@
 - test/core/services/mobile_background_test.dart
 
 يلزم نجاح هذه الاختبارات، Flutter Analyze، Robolectric، Phase 13P E2E وبناء ARM64 قبل قبول Phase 13R. اختبار الانتقال إلى تطبيق آخر وإزالة KELIVO من Recents أثناء عملية حقيقية ما زال مطلوباً على هاتف Android. لا يدعي هذا التعديل استئناف stream حي بعد Force Stop أو قتل العملية أو إعادة تشغيل الجهاز.
+
+
+## مزامنة التحقق — CI #241 (30 نوفمبر 2026)
+
+اجتازت بوابات Environment install lifecycle وAndroid JVM/Robolectric وPhase 13P Emulator وبناء ARM64 في CI #241 على main commit 98d47639f6300ce84ddf8271023c311350734922. يحل هذا التحقق محل حالة انتظار CI المسجلة في التعليمات الأقدم أعلاه. لا تزال تجربة الهاتف الفعلي عند مغادرة KELIVO إلى تطبيق آخر/Recents ثم العودة، واختبار Stop بعد commit point، مطلوبة قبل إغلاق قبول الجهاز.

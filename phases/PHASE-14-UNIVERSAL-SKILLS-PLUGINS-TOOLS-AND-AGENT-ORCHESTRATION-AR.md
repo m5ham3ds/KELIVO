@@ -266,4 +266,4 @@
 
 - 2026-11-26: اجتازت Phase 14C.3 integrity/lazy resource وHTTP response-body limits بوابة CI #187 على `cfd74942`. لم يكن ذلك قبولاً لـfull MCP 2026-07-28 compliance.
 - 2026-11-26: اجتازت Phase 14C.4 Secure Remote Skills discovery UI بوابة CI #193 على main commit `924ea5a2`؛ 19 اختباراً مخصصاً، مع Android JVM/Robolectric وPhase13P Emulator وARM64 release artifact. لم يُثبت هذا الاختبار تشغيل هاتف ARM64 فعلي.
-- 2026-11-26: بدأ استكمال 14C.5 MRTR و`subscriptions/listen` على فرع `phase-14c5-mrtr-subscriptions`; يتضمن تغيير protocol/client واختبارات package جديدة للـMRTR وحدود الإشعارات والاشتراك. لم يُشغّل CI على هذه التغييرات بعد؛ لا يبدأ Phase 14D ولا يدمج العمل إلى main قبل نجاح CI ومراجعة النتائج.
+- 2026-11-26 (سجل تاريخي): بدأ استكمال 14C.5 MRTR و`subscriptions/listen` على فرع `phase-14c5-mrtr-subscriptions`; كانت هذه هي الحالة وقت كتابة السجل. **تصحيح لاحق:** أُغلق تنفيذ 14C.5 واجتازت Phase 14C جميع بواباتها في CI #199 على main؛ لا ينطبق شرط الانتظار التاريخي على الحالة الحالية.

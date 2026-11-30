@@ -83,7 +83,7 @@
 | 12 | Security/resource/release foundations موجودة | مراجعة الأمان والقياسات وتجارب الهاتف وبوابات القبول ما زالت غير مكتملة |
 | 13A–13D | Checkpoints مصدرية وتقارير مفصلة | تقاريرها لا تمنح قبولاً كاملاً؛ 13B MCP specific gap عولج لاحقاً عبر 13Q/14D فقط |
 | 13E–13O | تنفيذات وتعديلات متتابعة في المصدر | CI الحالي لا يشغّل جميع runners التاريخية؛ لا تعلن قبولاً شاملاً |
-| 13P | Android Emulator E2E مقبول | اجتاز 72/78 وأعيد التحقق في 208/241؛ لا Force Stop على هاتف المستخدم |
+| 13P | Android Emulator E2E مقبول | اجتاز CI #72 وCI #78 وأعيد التحقق في CI #208 وCI #241؛ لا Force Stop على هاتف المستخدم |
 | 13Q | Backend/lifecycle مقبول | 199؛ real STDIO/hostile-server في 14D #204؛ إعادة تحقق #208/#241؛ UX الهاتف ما زال خارج الإثبات |
 | 13R | Environment install lifecycle اجتاز CI | #208 و#241؛ اختبار الهاتف عند Recents/Stop بعد commit point متبقٍ |
 | 14A | مقبولة | CI #162 |

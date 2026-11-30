@@ -234,7 +234,8 @@
 | 14D | PHASE-14D-SKILL-OWNED-MCP-LIFECYCLE-ACCEPTANCE-AR.md | مقبولة CI #204 |
 | 14E | PHASE-14E-IMPLEMENTATION-STATUS-AR.md | مقبولة بالكامل عبر CI #233 |
 | 14F | PHASE-14F-AGENTS-COMMANDS-HOOKS-IMPLEMENTATION-STATUS-AR.md | نشطة؛ Agent executor + structured handoff موجودان؛ runtime acceptance وHooks/Commands متبقية |
-| 14G–14H | الخطة المعمارية Phase 14 | لم تبدأ؛ محجوبة حتى قبول 14F |\n| Reel Studio | REEL-STUDIO-GAP-ANALYSIS-AR.md | Orchestrator والإنتاج المتزامن العام لا يزالان غير مكتملين |
+| 14G–14H | الخطة المعمارية Phase 14 | لم تبدأ؛ محجوبة حتى قبول 14F |
+| Reel Studio | REEL-STUDIO-GAP-ANALYSIS-AR.md | Orchestrator والإنتاج المتزامن العام لا يزالان غير مكتملين |
 
 ## أرشيف CI
 
