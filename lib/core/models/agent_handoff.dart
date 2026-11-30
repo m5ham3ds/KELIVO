@@ -200,7 +200,7 @@ final class AgentHandoffEnvelope {
     } on FormatException {
       throw const FormatException('agent_handoff_json_invalid');
     }
-    return fromJson(decoded);
+    return AgentHandoffEnvelope.fromJson(decoded);
   }
 
   /// Rehydrates only the versioned, bounded handoff contract.
