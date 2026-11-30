@@ -418,7 +418,9 @@ String _requiredJsonString(
 DateTime _parseUtcDate(Object? value, String code) {
   if (value is! String) throw FormatException(code);
   try {
-    return DateTime.parse(value).toUtc();
+    final parsed = DateTime.parse(value);
+    if (!parsed.isUtc) throw FormatException(code);
+    return parsed;
   } on FormatException {
     throw FormatException(code);
   }
@@ -433,5 +435,6 @@ int _encodedJsonSize(Object? value) {
 }
 
 bool _isSha256(String value) =>
-    RegExp(r'^sha256:[0-9a-f]{64}).hasMatch(value);
+    RegExp(r'^sha256:[0-9a-f]{64}
+).hasMatch(value);
 

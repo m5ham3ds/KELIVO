@@ -177,8 +177,8 @@ void main() {
       final result = json['result'] as Map<String, dynamic>;
       result['artifacts'] = <Map<String, Object?>>[
         <String, Object?>{
-          'id': '../escape',
-          'name': 'bad.txt',
+          'id': 'artifact-invalid',
+          'name': '../escape',
           'size_bytes': 1,
           'sha256': _sourceDigest,
         },
