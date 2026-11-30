@@ -434,7 +434,12 @@ int _encodedJsonSize(Object? value) {
   }
 }
 
-bool _isSha256(String value) =>
-    RegExp(r'^sha256:[0-9a-f]{64}
-).hasMatch(value);
-
+bool _isSha256(String value) {
+  if (value.length != 71 || !value.startsWith('sha256:')) return false;
+  for (final code in value.codeUnits.skip(7)) {
+    final isDigit = code >= 48 && code <= 57;
+    final isLowerHex = code >= 97 && code <= 102;
+    if (!isDigit && !isLowerHex) return false;
+  }
+  return true;
+}
