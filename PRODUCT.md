@@ -2,9 +2,10 @@
 
 Kelivo is an Android-first, conversation-centric LLM workspace for model providers, chat, files, tools, search, voice, assistants, workspaces and optional Agent Skills.
 
-The current repository and supported release target are Android only. Linux command-line environments run inside the Android PRoot workspace; they are not Linux desktop builds. iOS, Windows, macOS, desktop Linux and Web are not currently supported targets in this source snapshot.
+The supported release target is Android only. Linux command-line environments run inside the Android PRoot workspace; they are not Linux desktop builds.
 
 ## Product principles
+
 - Keep conversation and the user's current task visually primary.
 - Explain what safety controls enforce and what they cannot enforce.
 - Keep Skills, MCP servers, video engines and extensions optional.
@@ -13,12 +14,15 @@ The current repository and supported release target are Android only. Linux comm
 - Preserve Android accessibility, localization, scalable text, keyboard/touch support and light/dark themes.
 
 ## Current capabilities and boundaries
+
 - Skill-local Python/Bash/Node execution uses the approved Android PRoot path. PRoot is not a kernel sandbox; the active RootFS is shared and writable, and guest network access is not fully restricted.
-- Skill-owned MCP ownership, approval, `tools/list`/`tools/call`, lifecycle invalidation and secret redaction have backend/lifecycle acceptance evidence in CI #199, with real STDIO child-process and hostile-server acceptance in Phase 14D / CI #204.
-- CI #208 revalidated the Skill-owned MCP/STDIO test group. This does not prove the complete visible approval UX on a real device or Force Stop recovery.
-- Native Kelivo tools execute through the existing ToolCallHandler and permission gateway. The universal Tool Registry/Toolsets integration is being completed in Phase 14E; descriptors do not by themselves grant execution.
-- Generic HTTP/API connector adapters and generic Skill workflow execution are not yet accepted as universal capabilities. A manifest or descriptor alone never authorizes network access or execution.
+- Skill-owned MCP ownership, approval, tools/list/tools/call, lifecycle invalidation and secret redaction have backend/lifecycle acceptance evidence in CI #199, with real STDIO child-process and hostile-server acceptance in Phase 14D / CI #204. CI #241 revalidated the real STDIO test group.
+- Native Kelivo tools execute through the existing ToolCallHandler and permission gateway. The universal Tool Registry/Toolsets work in Phase 14E is accepted through CI #233.
+- Plugin Agent execution is connected to the conversation through plugin_agent_list and plugin_agent_execute. Every run requires separate manual approval, a valid source digest and an enabled parent Plugin. Child tools are restricted to the parent's effective Tool Registry session.
+- Structured Agent handoff and parent-generation cancellation are implemented. The current CI gate validates parser/Plugin metadata (15 tests in #241), not AgentExecutor runtime end-to-end; Phase 14F remains in progress.
+- Hooks registry/runtime and executable Plugin Commands are not complete or enabled. Generic HTTP/API connector adapters and generic Skill workflow execution are not yet accepted as universal capabilities.
 - Without private signing configuration, a successful CI APK is debug-signed and is not a Play Store publishing credential.
 
 ## Current development state
-The active phase is Phase 14E. Phase 14A–14D are accepted; Phase 14E.1 targeted tests passed in CI #206 and Phase 14E.2 turn-scoped integration tests passed in CI #208. Phase 14E remains open until native tool parity, real Toolset selection, direct/deferred/hidden exposure and the remaining budget/approval/cancellation gates pass.
+
+The active phase is **Phase 14F**. Phase 14A–14E are accepted. Remaining 14F work includes dedicated AgentExecutor/Handoff runtime tests, Hook registry/event ordering/failure policy, approval-gated Plugin Commands and Hook commands, Agent progress in chat and Artifact Ledger integration. Phase 14G and 14H must not start before 14F acceptance.

@@ -1,38 +1,37 @@
 # Kelivo — Android Edition
 
-This repository contains the Android edition of Kelivo. The production APK targets ARM64 (`arm64-v8a`) only. Linux userland tools run inside the Android PRoot workspace; they are not separate desktop targets.
+This repository contains the Android edition of Kelivo. The production APK targets ARM64 (arm64-v8a) only. Linux userland tools run inside the Android PRoot workspace; they are not separate desktop targets.
 
 ## Current development state
 
-- Active phase: **Phase 14E — Universal Tool Registry, Toolsets & Deferred Tool Exposure**.
-- Phase 14A–14D are accepted through their dedicated CI gates (#162, #164, #199 and #204).
-- Phase 14E.1 targeted tests passed in CI #206; Phase 14E.2 turn-scoped conversation integration tests passed in CI #208. Phase 14E as a whole remains in progress.
-- Phase 14F–14H have not started.
-- Phase 13Q backend/lifecycle and Phase 14D real STDIO integration are tested; Phase 13R CI lifecycle regressions pass, with real-device lifecycle acceptance still pending.
+- Active phase: **Phase 14F — Agents, Commands, Hooks & Multi-Agent Orchestration**.
+- Phase 14A–14D are accepted through dedicated CI gates (#162, #164, #199 and #204).
+- Phase 14E is accepted through CI #233.
+- AgentExecutor, plugin_agent_list, plugin_agent_execute, enabled-only Plugin authorization, structured handoff and parent-generation cancellation are present on main.
+- CI #241 passed 43/43 Android build/audit steps and 9/9 report steps. Its Phase 14F-specific gate passed 15 parser/Plugin inventory tests; it did not directly test AgentExecutor/Handoff runtime.
+- Phase 14F remains open. Hooks registry/runtime, executable Plugin Commands, Agent progress UI, Artifact Ledger integration and dedicated runtime tests remain.
+- Phase 14G–14H have not started.
+- Phase 13P Emulator E2E, Phase 13Q/14D real STDIO and Phase 13R Environment lifecycle regression gates were revalidated in CI #241; real-device lifecycle acceptance remains pending.
 
-## Build and CI
+## Latest verified build
 
-The current Android ARM64 workflow audits Android-only sources and release hardening, resolves Flutter dependencies, validates Arabic localization parity, generates localizations, analyzes `lib/`, `test/` and `integration_test/`, runs Environment lifecycle, Phase 14A, 14B and 14E.2 tests, Gemini/provider OAuth regressions, Phase 14C.4 Remote Skills, Phase 13Q/14D real STDIO integration, five vendored package suites, Android JVM/Robolectric and Phase 13P Android emulator E2E. It then builds the ARM64 APK, validates the archive ABI, calculates SHA-256, uploads the APK and publishes a separate Markdown report.
+Run [#241](https://github.com/m5ham3ds/KELIVO/actions/runs/46270882088) completed successfully on main commit 98d47639f6300ce84ddf8271023c311350734922.
 
-**Test-scope accuracy:** this workflow does not run the complete root Flutter unit/widget suite or every historical focused suite for Phases 13E–13O. Static analysis of those directories is not evidence that those tests ran.
+- Android audit/build: 43/43 steps succeeded.
+- Markdown report job: 9/9 steps succeeded.
+- Flutter Analyze, Phase 14F parser, Android JVM/Robolectric, Phase 13P Android Emulator E2E and ARM64 APK build passed.
+- APK: 41,976,379 bytes; arm64-v8a only.
+- SHA-256: 267724cdc8e15fbadd8b03fc1324f70f6c808b94841d4e401abbd60f1c899c0e.
+- APK Artifact: 15314044514; [download APK](https://github.com/m5ham3ds/KELIVO/actions/runs/46270882088/artifacts/15314044514).
+- Build report Artifact: 15315101339; [report](https://github.com/m5ham3ds/KELIVO/actions/runs/46270882088/artifacts/15315101339).
+- Raw diagnostics Artifact: 15314886782; [logs](https://github.com/m5ham3ds/KELIVO/actions/runs/46270882088/artifacts/15314886782).
 
-Toolchain: Flutter 3.47.6, Java 21, Android NDK 28.2.13676358, CMake 3.22.1. Without `android/key.properties`, the Release APK uses the debug signing key; it is suitable for installation/testing, not public Play Store signing.
+## Test-scope and release boundaries
 
-## Latest verified CI baseline
+The active workflow does not run the complete root Flutter unit/widget suite or every historical focused suite for Phases 13E–13O. It does not yet run dedicated AgentExecutor/Handoff runtime tests. Static analysis is not evidence that unlisted tests ran.
 
-Run [#208](https://github.com/m5ham3ds/KELIVO/actions/runs/45926843283) completed successfully on `main` commit `77736b783d55752a35a3aeb3b66b6b6dce7e87f1` on 27 November 2026.
+Without android/key.properties, the Release APK uses the debug signing key. A separate confirmed release blocker remains: APKs #211 and #217 had different signing certificates, so successful APK compilation does not prove upgrade compatibility. Do not describe CI APK #241 as a verified in-place update until stable signing and adb install -r are proven.
 
-- Flutter Analyze, Environment lifecycle, Phase 14A/14B/14E.2, provider schema/OAuth, Phase 14C.4, Phase 13Q/14D real STDIO and five local package suites passed.
-- Android JVM/Robolectric and Phase 13P Android Emulator E2E passed.
-- ARM64 APK build, ABI verification, SHA-256, artifact upload and report publication passed.
-- APK: 41,943,583 bytes; `arm64-v8a` only.
-- SHA-256: `29fa1b9db0223dd0b9c6d8f170af3b86f6d44f2f5dd88a992843bd09f907f6fa`.
-- APK Artifact ID: `15167472926`; [download APK](https://github.com/m5ham3ds/KELIVO/actions/runs/45926843283/artifacts/15167472926).
-- Build report Artifact ID: `15167378117`; [build report](https://github.com/m5ham3ds/KELIVO/actions/runs/45926843283/artifacts/15167378117).
-- Raw diagnostics Artifact ID: `15167717401`; [raw logs](https://github.com/m5ham3ds/KELIVO/actions/runs/45926843283/artifacts/15167717401).
+PRoot is Linux userland, not a kernel sandbox: the active RootFS remains shared/writable and guest network access is not fully restricted. Emulator success does not prove Force Stop recovery on a user's device.
 
-See [phases/README.md](phases/README.md) for the phase index and [the Phase 14E status report](phases/PHASE-14E-IMPLEMENTATION-STATUS-AR.md) for the remaining acceptance gates.
-
-## Platform and security boundaries
-
-The supported app target in this source snapshot is Android. iOS, Windows, macOS, desktop Linux and Web are not supported release targets. PRoot is Linux userland, not a kernel sandbox: the active RootFS remains shared/writable and guest network access is not fully restricted. Android Emulator success does not prove Force Stop recovery on a user's device.
+See phases/README.md, phases/REPOSITORY-STATE-AUDIT-2026-11-30-AR.md, and phases/PHASE-14F-AGENTS-COMMANDS-HOOKS-IMPLEMENTATION-STATUS-AR.md.

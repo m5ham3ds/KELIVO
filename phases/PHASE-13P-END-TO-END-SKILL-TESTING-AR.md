@@ -72,3 +72,8 @@ flutter test --no-pub -d <ANDROID_DEVICE_ID> \
 نجح التشغيل [GitHub Actions #78](https://github.com/m5ham3ds/KELIVO/actions/runs/45080129832) على commit `64e51a52958b58f3d0ba83099bcc90fb4384855d`. كانت خطوة Phase 13P Android Emulator E2E ناجحة مرة أخرى، تلتها مرحلة Android ARM64 Release الناجحة.
 
 **القبول:** تأكيد قبول بوابة Phase 13P على المحاكي في CI. لا يضيف هذا دليلاً على Force Stop recovery أو اختبار جهاز المستخدم الفعلي أو عزل Kernel أو ظهور الإشعارات عند رفض صلاحيتها.
+
+
+## إعادة التحقق — CI #241 (29 نوفمبر 2026)
+
+اجتازت خطوة Run Phase 13P Skill lifecycle E2E on Android emulator في [CI #241](https://github.com/m5ham3ds/KELIVO/actions/runs/46270882088) بنجاح، ثم اكتملت ARM64 APK ورفع Artifact. هذا يعيد تأكيد بوابة Emulator، لكنه لا يوسع نطاقها إلى Force Stop على هاتف المستخدم أو اختبار الجهاز الفعلي أو عزل PRoot على مستوى Kernel.

@@ -1,6 +1,6 @@
 # PHASE 14 — Universal Skills, Plugins, Tools & Agent Orchestration
 
-**الحالة المرجعية — 29 نوفمبر 2026 بعد CI #239:** Phase 14A (#162) و14B (#164) و14C (#199) و14D (#204) و14E (#233) مقبولة. Agent executor و`plugin_agent_list` و`plugin_agent_execute` اجتازوا تحليل المصدر والبناء العام وAndroid ARM64 في #239، مع ملاحظة أن البوابة المتخصصة فيه تتحقق من parser لا من تشغيل Agent runtime. الشريحة التالية على `main` تضيف Structured Handoff versioned، تقصر Plugins على الحالة `enabled`، وتربط إلغاء Agent بإلغاء Generation الأب. Hooks وPlugin Commands ما زالت غير قابلة للتنفيذ.
+**الحالة المرجعية — 30 نوفمبر 2026 بعد CI #241:** Phase 14A (#162) و14B (#164) و14C (#199) و14D (#204) و14E (#233) مقبولة. Phase 14F نشطة: Parser وAgentExecutor وربط المحادثة وStructured Handoff وenabled-only Plugin gate وربط الإلغاء موجودة على main. CI #241 اجتاز 15 اختبار Parser/Plugin inventory، لكنه لم يختبر AgentExecutor/Handoff runtime مباشرة. Hooks وPlugin Commands التنفيذية لم تكتمل؛ لا تبدأ 14G قبل قبول 14F.
 **خط الأساس:** 9abb9dcc40881b005902265fdbd86d93248cb906 — KELIVO 1.3.4+84، Flutter 3.47.6، Android ARM64.
 **المبدأ:** تطوير الأنظمة القائمة وإضافة adapters مستقلة؛ لا استبدال النواة ولا إدخال Runtime إلزامي غير مناسب لـAndroid.
 
@@ -159,6 +159,17 @@
 - YAML malformed ينتج descriptor بحالة invalid وتحذير، ولا يمنح أي tool.
 
 **بوابة القبول الكاملة لـ14F:** agent handoff test، tool allowlist، deny privilege escalation، hook disabled by default، timeout/cancel، failure isolation، nested/recursive spawn blocked، وعدم وجود arbitrary process execution أثناء inspect/import.
+
+### حالة تنفيذ Phase 14F على main — 30 نوفمبر 2026
+
+- أضيفت أداتا المحادثة plugin_agent_list وplugin_agent_execute وربطتا بـAgentExecutor.
+- يعتمد التنفيذ على جلسة ToolRegistryCallGateway مقيدة بأدوات الأب فقط؛ لا تُمنح أدوات لمجرد وجودها في Frontmatter.
+- يتحقق المنفذ من Plugin-relative path ورفض symlinks وبصمة المصدر ثم يعيد تحليل Frontmatter من الملف.
+- كل تشغيل يتطلب موافقة يدوية مستقلة، ويشترط أن تكون Parent Plugin بحالة enabled.
+- AgentHandoffEnvelope schema v1 ومرجع Artifact/hash وbounded payload موجودة؛ وربط cancellation مع Generation الأب موجود.
+- CI #241 شغّل 15 اختباراً للـParser/Plugin inventory، لا اختباراً مباشراً لتنفيذ Agent runtime.
+
+**المتبقي:** اختبارات runtime المتخصصة للوكيل وHandoff، Hook registry والأحداث والترتيب وسياسة الفشل، Plugin Commands وHook commands مع manifest/approval gates، progress UI، وربط Artifact Ledger.
 
 ### PHASE 14G — Generic HTTP/API Connectors & Skill Workflows
 

@@ -1,6 +1,6 @@
-# حالة تنفيذ Environment Presets وMedia tools — مزامنة 2026-11-27
+# حالة تنفيذ Environment Presets وMedia tools — مزامنة 2026-11-30
 
-**الحالة الحالية:** اجتازت اختبارات Environment install lifecycle في CI #208، إلى جانب Flutter Analyze وAndroid JVM/Robolectric وPhase 13P Android Emulator وبناء ARM64 ونشر التقرير. لا يزال اختبار دورة التثبيت على هاتف Android فعلي مطلوباً؛ نجاح CI/Emulator لا يثبت Force Stop أو عزل Kernel.
+**الحالة الحالية:** اجتازت اختبارات Environment install lifecycle في CI #208 وأعيد التحقق منها في CI #241، إلى جانب Flutter Analyze وAndroid JVM/Robolectric وPhase 13P Android Emulator وبناء ARM64 ونشر التقرير. لا يزال اختبار دورة التثبيت على هاتف Android فعلي مطلوباً؛ نجاح CI/Emulator لا يثبت Force Stop أو عزل Kernel.
 
 
 ## ما تم حفظه على main

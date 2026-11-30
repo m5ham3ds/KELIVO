@@ -1,7 +1,7 @@
 # KELIVO — الخطة الهندسية الرئيسية v2
 ## منصة وكيل إنتاج فيديو مفتوحة وقابلة للتركيب من خلال المحادثة فقط
 
-**الحالة المرجعية — 29 نوفمبر 2026 بعد CI #239:** Phase 14A–14D و14E مقبولة. نجح CI #239 على `main` commit `0a3e1331729643b1490cd27b3760bb6558beb96d`: Flutter Analyze، بوابات 14A/14B/14E و14F parser، Android JVM/Robolectric (330 نجاحاً)، Phase 13P Emulator، وARM64 release APK. APK: 41,974,595 bytes؛ SHA-256 `80e1ed995ffaa485fc3df92728096345c5e8cce2d32e3bdac2556642d0a369c7`؛ Artifact ID `15291137531`. Phase 14F مستمرة؛ Agent executor مربوط بالمحادثة، والشريحة الحالية تضيف Structured Handoff durable schema، تقييد التنفيذ على Plugins المفعّلة فقط، وربط الإلغاء بدورة Generation الأب. لا يُعلن قبول 14F أو بدء 14G بعد.
+**الحالة المرجعية — 30 نوفمبر 2026 بعد CI #241:** Phase 14A–14E مقبولة، وPhase 14F نشطة. رأس main هو 98d47639f6300ce84ddf8271023c311350734922. اجتاز CI #241 وظيفتيه: 43/43 خطوة Android audit/build و9/9 خطوات تقرير. شمل Flutter Analyze، و15 اختباراً مخصصاً لPlugin Agent/Command Frontmatter وPlugin inventory، وAndroid JVM/Robolectric، وPhase 13P Emulator، وبناء ARM64 APK. APK: 41,976,379 bytes؛ SHA-256 267724cdc8e15fbadd8b03fc1324f70f6c808b94841d4e401abbd60f1c899c0e؛ Artifact ID 15314044514. AgentExecutor وplugin_agent_list وplugin_agent_execute وAgentHandoffEnvelope وربط الإلغاء وenabled-only Plugin gate أصبحت موجودة على main. لم يختبر CI #241 Agent runtime مباشرة؛ لذلك 14F غير مقبولة، ولا يبدأ 14G قبل إغلاقها.
 
 **سجل تاريخي — 23 نوفمبر 2026 (قبل CI #162):**
 - آخر بناء كامل ناجح قبل إصلاح دورة تثبيت البيئة: [CI #120](https://github.com/m5ham3ds/KELIVO/actions/runs/45217166038)، commit 85e4653674916ecc65e3d30daa417e29547245a6. اجتاز Android-only audit وFlutter Analyze وPhase 13Q.1 والحزم المحلية وAndroid JVM/Robolectric وPhase 13P Android Emulator E2E وبناء ARM64 ورفع Artifact.
@@ -1367,46 +1367,45 @@ KELIVO يجب أن يكون **نواة محادثة ووكلاء وإدارة إ
 
 ## Phase 14 — Universal Skills, Plugins, Tools & Agent Orchestration
 
-**تحديث Phase 14 — 29 نوفمبر 2026 بعد CI #239:** Phase 14A–14D مقبولة، وPhase 14E مقبولة عبر CI #233. Phase 14F قيد التنفيذ على `main`: Agent/Command Frontmatter parser، Agent executor مربوط بالمحادثة، جلسة Tool Registry فرعية محدودة، وموافقة يدوية لكل تشغيل. CI #239 أكد تحليل المصدر وAndroid JVM/Robolectric 330 ومحاكي 13P وبناء ARM64؛ لم يُجرِ اختبار runtime متخصصاً لـAgent executor. الشريحة الحالية تضيف Durable Structured Handoff، enabled-only Plugin gate، وإلغاء الطلب عند إلغاء Generation الأب. لا تبدأ 14G حتى إغلاق بوابة 14F الكاملة. انظر `PHASE-14F-AGENTS-COMMANDS-HOOKS-IMPLEMENTATION-STATUS-AR.md`.
+**الحالة المرجعية — 30 نوفمبر 2026:** Phase 14A–14D مقبولة عبر CI #162/#164/#199/#204، وPhase 14E مقبولة بالكامل عبر CI #233. Phase 14F هي المرحلة النشطة على main؛ 14G–14H لم تبدآ.
 
+### تقدم 14F الفعلي
 
+- Parser: يقرأ Agent/Command YAML frontmatter بحد أقصى 64 KiB، ويحفظ metadata فقط ولا يخزن body.
+- Agent: AgentExecutor وplugin_agent_list وplugin_agent_execute موصولة بالمحادثة.
+- Trust: فحص Plugin-relative path ورفض symlinks ومطابقة SHA-256 وإعادة تحليل Frontmatter من المصدر.
+- Authorization: الموافقة مستقلة لكل تشغيل حتى Full Access؛ الأدوات الممنوحة تقاطع إعلان Agent مع جلسة الأب، وتزال disallowedTools، وParent Plugin يجب أن يكون enabled.
+- Limits: 25 turn، 64 tool calls، 300 ثانية، 64 KiB للمدخل/المخرج، 256 KiB لملف Agent، و512 KiB إجمالي نواتج الأدوات.
+- Handoff: AgentHandoffEnvelope schema v1 مع hashes وحالات outcome ومراجع Artifacts، محفوظ في بنية ToolCall الموجودة.
+- Cancellation: إلغاء Agent يرسل إلغاء طلب النموذج ويرتبط بإلغاء Generation الأب.
+- لا يوجد nested Agent spawn؛ Hooks وPlugin Commands لا تزال metadata/inspect-only ولا تنفذ.
 
-تم تدقيق المستودع على commit 9abb9dcc40881b005902265fdbd86d93248cb906، وفهرسة 4,237 ملفاً و634 مجلداً في manifest كامل، ومراجعة بنية Skills/Extensions/MCP/Runtime/Workspace/Browser/CI ومقارنة مشاريع OpenCode وCodex وClaude Plugins وAgent Skills وMCP وVercel وPydanticAI وsmolagents.
+### دليل CI الأخير
 
-**القرارات:**
-- تطوير الأنظمة الحالية وعدم بناء مستورد/منفذ موازٍ.
-- اجتازت 14A Progressive Skill Discovery & Lazy Instruction Loading بوابة CI #162؛ التنفيذ الحالي هو 14B Plugin Manifest & Component Registry فوق ExtensionRegistry الحالي.
-- دعم Plugin manifests ومكوناتها read-only قبل إتاحة تنفيذ commands/hooks/agents.
-- ترقية MCP عبر مصفوفة إصدارات واختبارات توافق قبل Skills over MCP؛ لا يُفترض أن عميل 2025 يدعم 2026-07-28.
-- إكمال Skill-owned MCP lifecycle وربط كل خادم وبصمة وموافقة بالمهارة المالكة.
-- إضافة Tool Registry/Toolsets/deferred exposure تدريجياً فوق catalog/handlers الحالية.
-- تنفيذ hooks/agents/connectors/workflows بعد permission and runtime contracts؛ لا تشغيل تلقائي.
+[CI #241](https://github.com/m5ham3ds/KELIVO/actions/runs/46270882088) على commit 98d47639f6300ce84ddf8271023c311350734922:
+- Android audit/build: 43/43 خطوة ناجحة.
+- Report job: 9/9 خطوات ناجحة.
+- Phase 14F parser/Plugin inventory: 15 اختباراً ناجحاً.
+- Android JVM/Robolectric وPhase 13P Emulator وARM64 APK: نجاح.
+- APK: 41,976,379 bytes؛ SHA-256 267724cdc8e15fbadd8b03fc1324f70f6c808b94841d4e401abbd60f1c899c0e؛ Artifact ID 15314044514.
 
-راجع:
-- phases/PHASE-14-REPOSITORY-AUDIT-AND-OSS-REUSE-MATRIX-AR.md
-- phases/PHASE-14-UNIVERSAL-SKILLS-PLUGINS-TOOLS-AND-AGENT-ORCHESTRATION-AR.md
-- PHASE-14B-PLUGIN-MANIFEST-COMPONENT-REGISTRY-AR.md
-- phases/PHASE-14-REPOSITORY-TREE-MANIFEST-2026-11-24.json
+**حد الدليل:** الاختبارات الخمسة عشر لا تشغل AgentExecutor/Handoff runtime مباشرة، ولا تثبت allowlist/deny escalation/timeout/cancel/failure-isolation في runtime. كما لا تشغل الـworkflow كامل Flutter root unit/widget suite ولا جميع runners التاريخية 13E–13O.
 
-**قيود Phase 14:** Flutter/Dart-first؛ لا Docker/PC requirement؛ لا PRoot sandbox claims؛ لا script/server/hook execution on import/inspect/compose؛ لا credentials in prompts/logs؛ license review لكل code/vendor؛ لا حذف/استبدال Skills أو Skill Packs الحالية؛ واختبارات CI مركزة مع Android ARM64 وحالات Android الواقعية حيث يلزم.
-F قبل قبول 14E بالكامل. انظر `PHASE-14E-IMPLEMENTATION-STATUS-AR.md`.
+### ما تبقى لإغلاق 14F
 
+1. إضافة اختبارات runtime مستقلة لـAgentExecutor وStructured Handoff: الموافقة، Plugin enabled/disabled، مصدر digest، tool allowlist، منع privilege escalation، limits، timeout، cancellation، errors، ورفض nested spawn.
+2. إنشاء Hook registry typed للأحداث المسموحة، بترتيب حتمي وtimeouts وسياسة failure isolation، مع Hooks معطلة افتراضياً.
+3. إضافة manifest/approval gates لأوامر Plugin وHook commands وربطها بـRuntime الموجود؛ لا child process اعتباطي.
+4. ربط تقدم Agent وأحداث الجولات والأدوات بدورة المحادثة، ثم ربط Artifact references بالـArtifact Ledger الحقيقي.
+5. تشغيل بوابات CI المتخصصة ومراجعة Android ARM64 وسجلاتها قبل إعلان القبول.
 
-تم تدقيق المستودع على commit 9abb9dcc40881b005902265fdbd86d93248cb906، وفهرسة 4,237 ملفاً و634 مجلداً في manifest كامل، ومراجعة بنية Skills/Extensions/MCP/Runtime/Workspace/Browser/CI ومقارنة مشاريع OpenCode وCodex وClaude Plugins وAgent Skills وMCP وVercel وPydanticAI وsmolagents.
+### ما بعد 14F
 
-**القرارات:**
-- تطوير الأنظمة الحالية وعدم بناء مستورد/منفذ موازٍ.
-- اجتازت 14A Progressive Skill Discovery & Lazy Instruction Loading بوابة CI #162؛ التنفيذ الحالي هو 14B Plugin Manifest & Component Registry فوق ExtensionRegistry الحالي.
-- دعم Plugin manifests ومكوناتها read-only قبل إتاحة تنفيذ commands/hooks/agents.
-- ترقية MCP عبر مصفوفة إصدارات واختبارات توافق قبل Skills over MCP؛ لا يُفترض أن عميل 2025 يدعم 2026-07-28.
-- إكمال Skill-owned MCP lifecycle وربط كل خادم وبصمة وموافقة بالمهارة المالكة.
-- إضافة Tool Registry/Toolsets/deferred exposure تدريجياً فوق catalog/handlers الحالية.
-- تنفيذ hooks/agents/connectors/workflows بعد permission and runtime contracts؛ لا تشغيل تلقائي.
+- **14G:** Generic HTTP/API Connectors وSkill Workflows، ولا تبدأ قبل قبول 14F.
+- **14H:** Android hardening وcompatibility وrelease acceptance، بعد 14G وفق الاعتماديات المحددة بالخطة.
 
-راجع:
-- phases/PHASE-14-REPOSITORY-AUDIT-AND-OSS-REUSE-MATRIX-AR.md
-- phases/PHASE-14-UNIVERSAL-SKILLS-PLUGINS-TOOLS-AND-AGENT-ORCHESTRATION-AR.md
-- PHASE-14B-PLUGIN-MANIFEST-COMPONENT-REGISTRY-AR.md
-- phases/PHASE-14-REPOSITORY-TREE-MANIFEST-2026-11-24.json
+**قرار الاستمرار:** العمل التالي يبقى داخل Phase 14F وعلى main فقط. لا تُنشأ فروع إضافية ولا تُعلن المرحلة مكتملة اعتماداً على Parser أو نجاح APK وحدهما.
 
-**قيود Phase 14:** Flutter/Dart-first؛ لا Docker/PC requirement؛ لا PRoot sandbox claims؛ لا script/server/hook execution on import/inspect/compose؛ لا credentials in prompts/logs؛ license review لكل code/vendor؛ لا حذف/استبدال Skills أو Skill Packs الحالية؛ واختبارات CI مركزة مع Android ARM64 وحالات Android الواقعية حيث يلزم.
+## تقرير حالة المستودع
+
+لجرد الشجرة الحالية وحالة جميع المراحل وقيود القبول ومزامنة التقارير، راجع [REPOSITORY-STATE-AUDIT-2026-11-30-AR.md](REPOSITORY-STATE-AUDIT-2026-11-30-AR.md).

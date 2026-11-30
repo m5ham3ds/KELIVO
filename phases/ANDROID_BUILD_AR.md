@@ -97,43 +97,25 @@ APK 41,825,267 bytes · 18 .so ضمن arm64-v8a فقط · SHA-256 a6271844472413
 CI #120 لا يحتوي بعد على Regression tests التي أضيفت في Phase 13R. كما أن workflow لا يشغّل كامل Flutter root unit/widget suite أو مجموعات 13E–13O التاريخية.
 
 
-## أحدث تحقق شامل — CI #208 (27 نوفمبر 2026)
+## أحدث تحقق شامل — CI #241 (29 نوفمبر 2026)
 
-- التشغيل: https://github.com/m5ham3ds/KELIVO/actions/runs/45926843283
-- commit: `77736b783d55752a35a3aeb3b66b6b6dce7e87f1`؛ مطابق لرأس `main` وقت التشغيل.
-- Android-only/Release audit وFlutter 3.47.6 وArabic parity وgen-l10n وFlutter Analyze: نجاح.
-- Environment install lifecycle وPhase 14A و14B و14E.2 وGemini/OAuth و14C.4 وPhase 13Q/14D real STDIO: نجاح.
-- اختبارات الحزم المحلية الخمس: نجاح.
+- التشغيل: https://github.com/m5ham3ds/KELIVO/actions/runs/46270882088
+- commit: 98d47639f6300ce84ddf8271023c311350734922؛ مطابق لرأس main وقت التشغيل.
+- Android audit/build: 43/43 خطوة ناجحة.
+- Report job: 9/9 خطوات ناجحة.
+- Android-only audit وFlutter Analyze والتوطين العربي وEnvironment lifecycle وPhase 14A و14B و14F parser و14E وGemini/OAuth و14C.4 و13Q/14D STDIO والحزم المحلية: نجاح.
 - Android JVM/Robolectric: نجاح.
 - Phase 13P Android Emulator E2E: نجاح.
-- Android ARM64 Release build، التحقق من ABI الفعلي، SHA-256 والرفع: نجاح.
-- وظيفة جمع السجلات وتوليد تقرير Markdown ورفعه: نجاح.
-- APK: `Kelivo-Android-arm64-v8a-release.apk`، 41,943,583 bytes.
-- ABI: `arm64-v8a` فقط.
-- SHA-256: `29fa1b9db0223dd0b9c6d8f170af3b86f6d44f2f5dd88a992843bd09f907f6fa`.
-- APK artifact: `15167472926`.
-- Build report artifact: `15167378117`.
-- Raw diagnostics artifact: `15167717401`.
+- ARM64 APK build وABI verification وSHA-256 ورفع Artifact: نجاح.
+- APK: Kelivo-Android-arm64-v8a-1.3.4+84-release.apk، 41,976,379 bytes.
+- ABI: arm64-v8a فقط.
+- SHA-256: 267724cdc8e15fbadd8b03fc1324f70f6c808b94841d4e401abbd60f1c899c0e.
+- APK artifact: 15314044514.
+- Build report artifact: 15315101339.
+- Raw diagnostics artifact: 15314886782.
 
-[APK ARM64](https://github.com/m5ham3ds/KELIVO/actions/runs/45926843283/artifacts/15167472926) · [تقرير البناء](https://github.com/m5ham3ds/KELIVO/actions/runs/45926843283/artifacts/15167378117) · [السجلات الخام](https://github.com/m5ham3ds/KELIVO/actions/runs/45926843283/artifacts/15167717401).
+[APK ARM64](https://github.com/m5ham3ds/KELIVO/actions/runs/46270882088/artifacts/15314044514) · [تقرير البناء](https://github.com/m5ham3ds/KELIVO/actions/runs/46270882088/artifacts/15315101339) · [السجلات الخام](https://github.com/m5ham3ds/KELIVO/actions/runs/46270882088/artifacts/15314886782).
 
-**حدود:** لا يشغّل workflow كامل Flutter root unit/widget suite أو جميع مجموعات Phase 13E–13O التاريخية. Android Emulator لا يثبت Force Stop على هاتف المستخدم ولا عزل PRoot على مستوى Kernel. غياب `android/key.properties` يعني استخدام debug key في CI Release APK، وليس توقيع متجر.
+**Phase 14F:** الخطوة المخصصة اختبرت Frontmatter/Plugin inventory فقط (15 اختباراً)، ولم تنفذ AgentExecutor/Handoff runtime مباشرة.
 
-**التحقق السابق — CI #204:** البيانات التالية سجل تاريخي صحيح لذلك التشغيل، ولا تمثل أحدث APK بعد CI #208.
-
-
-- التشغيل: https://github.com/m5ham3ds/KELIVO/actions/runs/45899864988
-- commit: `e1e543d77f38c6de15ad16aea972afa6bd06e8aa`؛ مطابق لرأس `main`.
-- Flutter Analyze وEnvironment lifecycle وPhase 14A و14B وGemini/OAuth و14C.4 وPhase 13Q/14D STDIO وlocal packages: نجاح.
-- Phase 14D real STDIO: 48 اختباراً ناجحاً.
-- Android JVM/Robolectric: `BUILD SUCCESSFUL in 5m 29s`.
-- Phase 13P Android Emulator: جميع الاختبارات الأربعة نجحت.
-- Android ARM64 Release build وفحص ABI الفعلي وSHA-256 ورفع Artifact: نجاح.
-- APK: `Kelivo-Android-arm64-v8a-1.3.4+84-release.apk`، 41,930,839 bytes.
-- ABI: `arm64-v8a` فقط.
-- SHA-256: `4f38e0c520386f43427eee822811dd02c42393de4f4037a7ae32a6bc995ae8dd`.
-- APK artifact: `15156492027`.
-- Build report artifact: `15155673161`.
-- Raw diagnostics artifact: `15156601647`.
-
-**حدود:** لا يشغّل workflow كامل Flutter root unit/widget test suite أو جميع مجموعات Phase 13E–13O التاريخية. Android Emulator لا يثبت Force Stop على هاتف المستخدم ولا عزل PRoot على مستوى kernel. غياب `android/key.properties` يعني استخدام debug key في CI Release APK.
+**حدود:** لا يشغّل workflow كامل Flutter root unit/widget suite أو جميع مجموعات Phase 13E–13O التاريخية. Android Emulator لا يثبت Force Stop على هاتف المستخدم ولا عزل PRoot على مستوى Kernel. غياب android/key.properties يعني استخدام debug key في CI Release APK، كما أن مشكلة تحديث APK فوق النسخة المثبتة بسبب اختلاف شهادة التوقيع ما زالت Release Blocker.

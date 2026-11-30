@@ -1,65 +1,87 @@
 # Phase 14F — Agents, Commands, Hooks & Multi-Agent Orchestration
 
-**الحالة المرجعية — 29 نوفمبر 2026 بعد CI #239:** Phase 14F مستمرة. محلّل Plugin Agent/Command وAgent executor المربوط بالمحادثة موجودان على `main`. CI #239 اجتاز التحليل الكامل واختبارات parser وبوابات Android ARM64؛ لكنه لا يشغّل بعد اختباراً متخصصاً لتنفيذ Agent runtime. الشريحة التالية تصلح أهلية Plugin لتقتصر على `enabled` وتضيف Structured Handoff durable contract وربط الإلغاء بدورة Generation الأب. لا Hooks أو Plugin Commands تنفيذية حتى الآن.
+**الحالة المرجعية — 30 نوفمبر 2026:** Phase 14F **مستمرة وغير مقبولة بعد**. آخر رأس main هو 98d47639f6300ce84ddf8271023c311350734922، وآخر CI هو #241 بنجاح كامل. التنفيذ الحالي أكبر من حالة التقرير السابق: AgentExecutor مربوط بالمحادثة، وStructured Handoff وenabled-only Plugin gate وربط الإلغاء موجودة بالفعل. لم ينفذ هذا التحديث أي تعديل على كود التطبيق أو الاختبارات؛ هو مزامنة للتقرير فقط.
 
-## 1. خط الأساس
+## 1. خط الأساس والتغييرات المدمجة على main
 
-- المستودع: `m5ham3ds/KELIVO`.
-- الفرع: `main`.
-- CI قبول Phase 14E: [#233](https://github.com/m5ham3ds/KELIVO/actions/runs/46181238429).
-- CI قبول شريحة parser: [#235](https://github.com/m5ham3ds/KELIVO/actions/runs/46190857252) على `main` commit `18b634261730e7252a831a77f8d6751dc515a72a`.
-- CI بناء Agent executor داخل المحادثة: [#239](https://github.com/m5ham3ds/KELIVO/actions/runs/46213283053) على `main` commit `0a3e1331729643b1490cd27b3760bb6558beb96d`؛ Android JVM/Robolectric 330 نجاحاً، Emulator وARM64 build ناجحان.
-- Commit قبول 14E: `9d266e333455182c6556516e0ddf30b39268c1ca`.
-- Phase 14B أضافت Plugin inventory وcomponent descriptors. كانت ملفات `agents/*.md` و`commands/*.md` تسجل كـ`inspect_only` دون قراءة Frontmatter.
+- 92801f8f2f26af5b898d0494b964cd254eac1368 — أساس Agent executor والجلسة المقيدة.
+- fddda6d85c1e0cd1de04711952737462c1a0b254 — ربط التنفيذ بمسار المحادثة والموافقة اليدوية.
+- 79b1d531636d6c330363683cc8c31c0c766a601d و0a3e1331729643b1490cd27b3760bb6558beb96d — إصلاحات parsing/Plugin state.
+- d5d41b33f2c7131b898850a7deb3b5d86014ef28 — Structured Handoff وenabled-only Plugin gate وربط الإلغاء بدورة Generation الأب.
+- 98d47639f6300ce84ddf8271023c311350734922 — توحيد/تطبيع رموز أخطاء Frontmatter.
 
-## 2. المراجع الرسمية للعقد
+كل هذه التغييرات موجودة في تاريخ main. لا حاجة إلى cherry-pick أو استعادة فرع قديم.
 
-- [Plugin components — Agents وCommands](https://code.claude.com/docs/en/plugins/components): ملفات Agent ضمن `agents/`، وملفات Command ضمن `commands/`؛ Command files تقبل حقول Skill frontmatter باستثناء `name` و`paths`.
-- [Plugin Agent frontmatter fields](https://code.claude.com/docs/en/plugins/components#frontmatter-fields-in-plugin-agents): حقول Plugin agent المدعومة تختلف عن agent العام؛ `permissionMode` و`hooks` و`mcpServers` و`initialPrompt` متجاهلة لملفات Plugin agents.
-- [Skill frontmatter reference](https://code.claude.com/docs/en/skills#frontmatter-reference): مصدر حقول Command Markdown.
-- [Subagent frontmatter reference](https://code.claude.com/docs/en/sub-agents#frontmatter-reference): أنواع الحقول ومعانيها العامة.
+## 2. Parser وعقد المكونات
 
-## 3. التنفيذ في هذه الشريحة
+- PluginPromptDescriptor يقرأ حتى 64 KiB من بداية Agent/Command Markdown ويتوقف عند نهاية Frontmatter.
+- الحالات: valid وno_frontmatter وinvalid؛ اسم الملف fallback عند غياب Frontmatter.
+- يحتفظ بالحقول غير المعروفة والتحذيرات، ويضع الحقول التي تتجاهلها Plugin agents ضمن ignoredPluginFields.
+- tools وallowed-tools وdisallowedTools metadata؛ لا تنشئ grants مستقلة.
+- permissionMode وhooks وmcpServers وinitialPrompt محفوظة كحقول متجاهلة/غير مفعّلة حسب عقد Plugin agent.
+- PluginComponentDescriptor.promptMetadata يحفظ metadata فقط. لا يُخزّن Markdown body في سجل المكونات ولا يُنفّذ عند inspect/import/update.
 
-- أضيف `PluginPromptDescriptor` لتحليل Agent/Command YAML metadata.
-- القراءة bounded إلى 64 KiB من بداية الملف، وتتوقف عند نهاية Frontmatter.
-- يدعم حالات `valid` و`no_frontmatter` و`invalid`; الملف بلا Frontmatter يحتفظ باسم الملف كـfallback.
-- unknown frontmatter fields محفوظة ضمن metadata مع warnings.
-- Plugin agent fields المتجاهلة رسمياً محفوظة تحت `ignoredPluginFields` ولا تُفسّر.
-- `executionStatus=not_executable` و`grantedTools=[]` ثابتتان في المخرجات؛ `tools` و`disallowedTools` و`allowed-tools` مجرد metadata.
-- يضاف `promptMetadata` اختيارياً إلى `PluginComponentDescriptor` مع توافق رجعي مع descriptors القديمة.
-- `PluginManifestService.inspectDirectory` وinstall يخزنان metadata المنقاة فقط. لا يتم إنشاء child process أو استدعاء Tool Handler أو تشغيل Hook/Command/Agent.
-- لا يتم تخزين نص body في record metadata؛ يبقى الملف الأصلي في مسار Plugin الخاضع للـdigest.
+## 3. Agent execution الموجود فعلياً
 
-## 4. الاختبارات والبوابة
+- الأداتان: plugin_agent_list وplugin_agent_execute، ضمن مسار المحادثة.
+- المنفذ: AgentExecutor فوق Tool Registry الحالي، وليس shell مفتوحاً أو dispatcher موازياً.
+- قبل التنفيذ: يتحقق من المسار النسبي داخل Plugin، ويرفض symlinks، ويتحقق من حجم الملف وبصمة SHA-256، ثم يعيد تحليل Frontmatter من المصدر.
+- يتطلب التنفيذ أن تكون Parent Plugin في حالة enabled؛ حالة installed وحدها لا تكفي.
+- الأدوات الفرعية هي تقاطع الأدوات التي يعلنها Agent مع الأدوات المتاحة والقابلة للتنفيذ في جلسة الأب، ثم تطبق disallowedTools.
+- تمر استدعاءات الأدوات عبر Parent ToolRegistryCallGateway، فتحافظ على صلاحيات وموافقات المحادثة الأصلية.
+- كل تشغيل يتطلب موافقة مستقلة من المضيف، حتى في Full Access.
+- يمنع التنفيذ الحالي إنشاء Agent آخر أو تشغيل Plugin Commands أو Hooks أو بدء MCP servers.
+- حدود التنفيذ: 25 جولة، 64 استدعاء أداة، 300 ثانية، 64 KiB للمدخل/المخرج، 256 KiB لملف Agent، 512 KiB إجمالي نواتج الأدوات، و4096 output tokens.
 
-- Agent fields وplugin-forbidden fields.
-- Command fields وallowed-tools non-grant.
-- fallback عند غياب Frontmatter.
-- malformed YAML وfrontmatter أكبر من الحد.
-- unknown fields والحقول المتجاهلة.
-- دمج metadata في Plugin inventory وround-trip عبر `PluginComponentDescriptor.fromJson`.
-- عدم ظهور body في metadata.
-- مجموعة الاختبار تضاف إلى CI كخطوة Phase 14F مستقلة.
+## 4. Structured Handoff والإلغاء
 
-**التنفيذ الحالي على main:**
-- `ToolRegistrySession.createRestrictedSession` يبني جلسة فرعية من الأدوات المتاحة فعلياً للأب فقط؛ الأدوات المؤجلة لا تظهر قبل تحميلها في جلسة الأب، ولا يمكن للجلسة الفرعية توسيع Toolsets أو قائمة الأدوات.
-- `AgentExecutor` يقرأ فقط مكون Agent من نوع `inspect_only` بعد طلب تنفيذ صريح وموافقة من المضيف.
-- قبل التشغيل يتحقق من Plugin-relative path، ويرفض symlinks، ويطابق الحجم وSHA-256 مع descriptor المثبت، ثم يعيد تحليل Frontmatter من الملف نفسه.
-- جميع الأدوات الممنوحة هي تقاطع `tools` المعلن مع الأدوات القابلة للتنفيذ في جلسة الأب، ثم تزال `disallowedTools`. التنفيذ يمر عبر `ToolRegistryCallGateway` الأب حتى تبقى موافقات KELIVO والصلاحيات الحالية هي المرجع النهائي.
-- لا يقرأ أو يشغّل `hooks` أو `mcpServers` أو `permissionMode` أو ملفات Commands.
-- التنفيذ يمر عبر `plugin_agent_list` و`plugin_agent_execute`، مع موافقة يدوية لكل تشغيل حتى في Full Access.
-- يجب أن تكون حالة Parent Plugin `enabled`؛ حالة `installed` وحدها لا تتيح اكتشاف Agent أو تشغيله.
-- جلسة الطفل لا تتجاوز أدوات جلسة الأب، وتعود استدعاءات الأدوات عبر Gateway الأب حتى تُطبّق صلاحيات المحادثة الأصلية.
-- حدود التنفيذ: 25 جولة، 64 استدعاء أداة، 300 ثانية، 64 KiB للمدخل/المخرج، 256 KiB لملف Agent، و512 KiB إجمالي نواتج الأدوات.
+- AgentHandoffEnvelope يستخدم schemaVersion=1.
+- يسجل هوية Plugin/Agent وsource digest وtask digest والنتيجة وresult digest والتوقيت والاستخدام وحالة النتيجة.
+- الحالات تشمل success/denied/failed/cancelled/timed_out.
+- حدود العقد: 64 KiB للنتيجة، 512 KiB للـEnvelope، و32 Artifact reference.
+- يمر الـEnvelope عبر بنية ToolCall القائمة؛ لا توجد قاعدة بيانات موازية ولا تُنسخ bytes للـArtifacts داخل الـEnvelope.
+- عند إلغاء Generation الأب يُلغى طلب Agent الجاري؛ كما يتعامل المنفذ مع timeout ويحرر مؤقتات/مستمعات الإلغاء.
 
-**الحالة:** CI #239 أثبت نجاح Flutter Analyze و330 Android JVM/Robolectric وPhase 13P Emulator وARM64 APK. بوابة Phase 14F المتخصصة فيه تظل parser فقط، وليست اختباراً مباشراً لـAgent runtime. الشريحة الحالية تضيف `AgentHandoffEnvelope` بإصدار schema ثابت يتضمن هوية Plugin/Agent وبصمة المصدر والمهمة والنتيجة وبصمتها والوقت والاستخدام وحالات denied/failed/cancelled/timed_out، ويُحفظ داخل ناتج ToolCall الموجود دون قاعدة بيانات موازية. كما يُربط إلغاء الطلب بإلغاء Generation الأب. قبول هذه الشريحة ينتظر CI على commit التغيير. Hooks registry وHook runtime وسياسة failure isolation وباقي معايير 14F ما زالت غير مكتملة.
+## 5. CI وسجل البناء
 
-## 5. ما لم يُنفذ بعد
+### CI #241 — آخر تحقق ناجح
 
-- عرض تقدم Agent تفصيلياً في UI وربط أحداث الجولات والأدوات بالرسالة؛ حالياً يظهر ناتج التفويض بعد اكتمال Agent عبر ToolCall.
-- ربط artifact references مع Artifact Ledger الفعلي؛ عقد handoff الحالي يدعم قائمة مراجع موثقة لكنها فارغة إلى أن يُربط مصدر artifacts.
-- إلغاء موحد مرتبط بدورة Generation Run وإظهار تقدم Agent في UI.
-- bounded nested-agent orchestration؛ لا يسمح التنفيذ الحالي بإنشاء Agent فرعي.
-- Hook registry وترتيب الأحداث وسياسة failure isolation، مع إبقاء كل Hook معطلاً افتراضياً.
-- موافقة/manifest gates مستقلة لـPlugin Commands وHook commands، وربطها بالـRuntime القائم دون child process اعتباطي.
+[فتح GitHub Actions #241](https://github.com/m5ham3ds/KELIVO/actions/runs/46270882088)
+
+- رأس التشغيل: 98d47639f6300ce84ddf8271023c311350734922.
+- Android audit/build: **43/43 خطوة ناجحة**.
+- Report job: **9/9 خطوات ناجحة**.
+- Flutter Analyze: نجاح.
+- Phase 14F bounded read-only Agent/Command frontmatter + Plugin inventory: **15 اختباراً ناجحاً**.
+- Android JVM/Robolectric: نجاح.
+- Phase 13P Android Emulator E2E: نجاح.
+- ARM64 APK build وABI verification وSHA-256 وArtifact upload: نجاح.
+- لا توجد خطوات فاشلة أو متخطاة في الوظيفتين.
+
+**APK #241**
+- الاسم: Kelivo-Android-arm64-v8a-1.3.4+84-release.apk.
+- الحجم: 41,976,379 bytes.
+- ABI: arm64-v8a.
+- SHA-256: 267724cdc8e15fbadd8b03fc1324f70f6c808b94841d4e401abbd60f1c899c0e.
+- APK Artifact: 15314044514.
+- Build report: 15315101339.
+- Raw diagnostics: 15314886782.
+
+**حد الدليل:** خطوة Phase 14F في #241 شغّلت plugin_prompt_descriptor_test.dart وplugin_manifest_service_test.dart. لم يظهر في الـworkflow اختبار مخصص يستدعي AgentExecutor.execute أو round-trip لـAgentHandoffEnvelope أثناء runtime. Analyze ونجاح APK لا يعوضان هذا الاختبار.
+
+## 6. ما تبقى لإغلاق 14F
+
+1. اختبارات Agent runtime: موافقة مستقلة، رفض Plugin بحالة installed/disabled، تطابق digest، tool allowlist، رفض privilege escalation، تطبيق disallowedTools، حدود الجولات والاستدعاءات والمخرجات، timeout، cancellation، والفشل.
+2. اختبارات Handoff: serialization/deserialization، schema version، حدود الحجم، digest integrity، حالات denied/failed/cancelled/timed_out، وعدم تسريب الأسرار أو نصوص/بيانات حساسة غير لازمة.
+3. Hook registry typed للأحداث المسموحة، ترتيب حتمي، timeout، failure isolation وسياسة إيقاف؛ كل Hook معطل افتراضياً.
+4. Plugin Commands وHook commands: manifest gates، موافقة قبل كل عملية ذات side-effect، وربط التنفيذ بالـRuntime والصلاحيات الحالية؛ لا arbitrary process execution.
+5. ربط تقدم Agent وأحداث الجولات والأدوات برسالة المحادثة.
+6. ربط Artifact references بمصدر Artifact Ledger الفعلي بدلاً من إبقائها قائمة مراجع فارغة.
+7. إعادة تشغيل CI المتخصص ثم مراجعة APK/ABI/metadata قبل قرار القبول.
+
+## 7. قرار التسلسل
+
+- Phase 14F ما زالت مفتوحة.
+- لا يبدأ Phase 14G قبل إغلاق جميع بنود 14F وبوابات القبول المذكورة في الخطة.
+- العمل التالي يبقى على main فقط؛ لا تنشئ فرعاً أو فرع اختبار.
+- لم أضف ملفات اختبارات أو أغير كود التطبيق في مزامنة الوثائق هذه.
