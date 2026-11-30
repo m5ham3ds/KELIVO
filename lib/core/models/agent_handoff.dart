@@ -40,6 +40,38 @@ final class AgentHandoffArtifactReference {
     if (mimeType != null) 'mime_type': mimeType,
   };
 
+  factory AgentHandoffArtifactReference.fromJson(Object? value) {
+    final map = _readJsonObject(
+      value,
+      'agent_handoff_artifact_invalid',
+    );
+    final sizeBytes = map['size_bytes'];
+    if (sizeBytes is! int) {
+      throw const FormatException('agent_handoff_artifact_invalid');
+    }
+    final mimeType = map['mime_type'];
+    if (mimeType != null && mimeType is! String) {
+      throw const FormatException('agent_handoff_artifact_invalid');
+    }
+    final reference = AgentHandoffArtifactReference(
+      id: _requiredJsonString(map, 'id', 'agent_handoff_artifact_invalid'),
+      name: _requiredJsonString(
+        map,
+        'name',
+        'agent_handoff_artifact_invalid',
+      ),
+      sizeBytes: sizeBytes,
+      sha256: _requiredJsonString(
+        map,
+        'sha256',
+        'agent_handoff_artifact_invalid',
+      ),
+      mimeType: mimeType as String?,
+    );
+    reference.validate();
+    return reference;
+  }
+
   void validate() {
     if (id.isEmpty ||
         id.length > 160 ||
@@ -157,6 +189,174 @@ final class AgentHandoffEnvelope {
     return encoded;
   }
 
+  /// Parses a persisted envelope while enforcing its byte budget and schema.
+  static AgentHandoffEnvelope decode(String encoded) {
+    if (utf8.encode(encoded).length > maxEnvelopeBytes) {
+      throw const FormatException('agent_handoff_envelope_too_large');
+    }
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(encoded);
+    } on FormatException {
+      throw const FormatException('agent_handoff_json_invalid');
+    }
+    return fromJson(decoded);
+  }
+
+  /// Rehydrates only the versioned, bounded handoff contract.
+  factory AgentHandoffEnvelope.fromJson(Object? value) {
+    final encodedSize = _encodedJsonSize(value);
+    if (encodedSize > maxEnvelopeBytes) {
+      throw const FormatException('agent_handoff_envelope_too_large');
+    }
+    final map = _readJsonObject(
+      value,
+      'agent_handoff_envelope_invalid',
+    );
+    if (map['schema_version'] != schemaVersion) {
+      throw const FormatException('agent_handoff_schema_version_unsupported');
+    }
+
+    final plugin = _readJsonObject(
+      map['plugin'],
+      'agent_handoff_plugin_invalid',
+    );
+    final agent = _readJsonObject(
+      map['agent'],
+      'agent_handoff_agent_invalid',
+    );
+    final task = _readJsonObject(
+      map['task'],
+      'agent_handoff_task_invalid',
+    );
+    final result = _readJsonObject(
+      map['result'],
+      'agent_handoff_result_invalid',
+    );
+    final usage = _readJsonObject(
+      map['usage'],
+      'agent_handoff_usage_invalid',
+    );
+
+    final rawStatus = _requiredJsonString(
+      map,
+      'status',
+      'agent_handoff_status_invalid',
+    );
+    final status = switch (rawStatus) {
+      'succeeded' => AgentHandoffStatus.succeeded,
+      'failed' => AgentHandoffStatus.failed,
+      'denied' => AgentHandoffStatus.denied,
+      'cancelled' => AgentHandoffStatus.cancelled,
+      'timed_out' => AgentHandoffStatus.timedOut,
+      _ => throw const FormatException('agent_handoff_status_invalid'),
+    };
+
+    final rawArtifacts = result['artifacts'];
+    if (rawArtifacts is! List || rawArtifacts.length > maxArtifacts) {
+      throw const FormatException('agent_handoff_artifacts_invalid');
+    }
+    final artifacts = <AgentHandoffArtifactReference>[
+      for (final item in rawArtifacts)
+        AgentHandoffArtifactReference.fromJson(item),
+    ];
+
+    String? errorCode;
+    String? errorMessage;
+    final rawError = map['error'];
+    if (rawError != null) {
+      final error = _readJsonObject(
+        rawError,
+        'agent_handoff_error_invalid',
+      );
+      errorCode = _requiredJsonString(
+        error,
+        'code',
+        'agent_handoff_error_invalid',
+      );
+      final message = error['message'];
+      if (message != null && message is! String) {
+        throw const FormatException('agent_handoff_error_invalid');
+      }
+      errorMessage = message as String?;
+    }
+
+    final taskCharacters = task['characters'];
+    final turns = usage['turns'];
+    final toolCalls = usage['tool_calls'];
+    final durationMs = usage['duration_ms'];
+    if (taskCharacters is! int ||
+        turns is! int ||
+        toolCalls is! int ||
+        durationMs is! int) {
+      throw const FormatException('agent_handoff_usage_invalid');
+    }
+
+    final envelope = AgentHandoffEnvelope(
+      handoffId: _requiredJsonString(
+        map,
+        'handoff_id',
+        'agent_handoff_envelope_invalid',
+      ),
+      status: status,
+      pluginId: _requiredJsonString(
+        plugin,
+        'id',
+        'agent_handoff_plugin_invalid',
+      ),
+      pluginName: _requiredJsonString(
+        plugin,
+        'name',
+        'agent_handoff_plugin_invalid',
+      ),
+      agentName: _requiredJsonString(
+        agent,
+        'name',
+        'agent_handoff_agent_invalid',
+      ),
+      sourceSha256: _requiredJsonString(
+        agent,
+        'source_sha256',
+        'agent_handoff_agent_invalid',
+      ),
+      taskSha256: _requiredJsonString(
+        task,
+        'sha256',
+        'agent_handoff_task_invalid',
+      ),
+      taskCharacters: taskCharacters,
+      resultText: _requiredJsonString(
+        result,
+        'text',
+        'agent_handoff_result_invalid',
+      ),
+      startedAtUtc: _parseUtcDate(
+        map['started_at_utc'],
+        'agent_handoff_started_at_invalid',
+      ),
+      finishedAtUtc: _parseUtcDate(
+        map['finished_at_utc'],
+        'agent_handoff_finished_at_invalid',
+      ),
+      turns: turns,
+      toolCalls: toolCalls,
+      durationMs: durationMs,
+      artifacts: List<AgentHandoffArtifactReference>.unmodifiable(artifacts),
+      errorCode: errorCode,
+      errorMessage: errorMessage,
+    );
+    envelope.validate();
+    final resultDigest = _requiredJsonString(
+      result,
+      'sha256',
+      'agent_handoff_result_digest_invalid',
+    );
+    if (resultDigest != digestText(envelope.resultText)) {
+      throw const FormatException('agent_handoff_result_digest_mismatch');
+    }
+    return envelope;
+  }
+
   void validate() {
     if (handoffId.trim().isEmpty ||
         handoffId.length > 160 ||
@@ -198,5 +398,40 @@ final class AgentHandoffEnvelope {
   }
 }
 
+Map<String, Object?> _readJsonObject(Object? value, String code) {
+  if (value is! Map || value.keys.any((key) => key is! String)) {
+    throw FormatException(code);
+  }
+  return Map<String, Object?>.from(value);
+}
+
+String _requiredJsonString(
+  Map<String, Object?> map,
+  String key,
+  String code,
+) {
+  final value = map[key];
+  if (value is! String) throw FormatException(code);
+  return value;
+}
+
+DateTime _parseUtcDate(Object? value, String code) {
+  if (value is! String) throw FormatException(code);
+  try {
+    return DateTime.parse(value).toUtc();
+  } on FormatException {
+    throw FormatException(code);
+  }
+}
+
+int _encodedJsonSize(Object? value) {
+  try {
+    return utf8.encode(jsonEncode(value)).length;
+  } on Object {
+    throw const FormatException('agent_handoff_json_invalid');
+  }
+}
+
 bool _isSha256(String value) =>
-    RegExp(r'^sha256:[0-9a-f]{64}$').hasMatch(value);
+    RegExp(r'^sha256:[0-9a-f]{64}).hasMatch(value);
+

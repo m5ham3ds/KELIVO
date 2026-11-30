@@ -200,7 +200,7 @@ jobs:
         timeout-minutes: 15
         shell: bash
         run: |
-          bash .github/scripts/capture_step.sh phase14f_plugin_prompt_descriptor_tests "Phase 14F bounded read-only Plugin Agent and Command YAML frontmatter parsing" -- flutter test --no-pub --concurrency=2 test/core/models/plugin_prompt_descriptor_test.dart test/core/services/extensions/plugin_manifest_service_test.dart
+          bash .github/scripts/capture_step.sh phase14f_plugin_prompt_descriptor_tests "Phase 14F bounded Plugin Agent/Command descriptors and Structured Handoff serialization contract" -- flutter test --no-pub --concurrency=2 test/core/models/plugin_prompt_descriptor_test.dart test/core/models/agent_handoff_test.dart test/core/services/extensions/plugin_manifest_service_test.dart
 
       - name: Run Phase 14E Tool Registry, Toolsets and Deferred Loading tests
         id: phase14e_tool_registry_tests
