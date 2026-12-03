@@ -9,8 +9,8 @@ final class PluginComponentDescriptor {
     required this.digest,
     required this.sizeBytes,
     this.promptMetadata,
-    this.hookMetadata,
   });
+    this.hookMetadata,
 
   static const allowedStatuses = <String>{
     'inspect_only',
@@ -28,7 +28,7 @@ final class PluginComponentDescriptor {
   /// Parsed Agent/Command YAML metadata. The prompt body is never included.
   final Map<String, Object?>? promptMetadata;
 
-  /// Sanitized Hook declaration summary. Executable payloads are never stored.
+  /// Sanitized Hook inventory summary. Executable payloads are never stored.
   final Map<String, Object?>? hookMetadata;
 
   Map<String, Object?> toJson() => {
@@ -92,147 +92,75 @@ final class PluginComponentDescriptor {
       if (rawHookMetadata.keys.any((key) => key is! String)) {
         throw const FormatException('plugin_component_hook_metadata');
       }
-      hookMetadata = Map<String, Object?>.from(rawHookMetadata);
-      final schemaVersion = hookMetadata['schemaVersion'];
-      final parseStatus = hookMetadata['parseStatus'];
-      final events = hookMetadata['events'];
-      final handlerTypes = hookMetadata['handlerTypes'];
-      final unsupportedTypes = hookMetadata['unsupportedHandlerTypes'];
-      final warningCodes = hookMetadata['warningCodes'];
-      bool isCount(String key) =>
-          hookMetadata![key] is int && (hookMetadata![key] as int) >= 0;
+      final raw = Map<String, Object?>.from(rawHookMetadata);
+      final schemaVersion = raw['schemaVersion'];
+      final parseStatus = raw['parseStatus'];
+      final eventCount = raw['eventCount'];
+      final matcherGroupCount = raw['matcherGroupCount'];
+      final handlerCount = raw['handlerCount'];
+      final unsupportedHandlerCount = raw['unsupportedHandlerCount'];
+      final rawEvents = raw['events'];
+      final rawHandlerTypes = raw['handlerTypes'];
+      final rawUnsupportedTypes = raw['unsupportedHandlerTypes'];
+      final rawWarnings = raw['warningCodes'];
       if (schemaVersion != 1 ||
           !const <String>{'valid', 'invalid'}.contains(parseStatus) ||
-          !isCount('eventCount') ||
-          !isCount('matcherGroupCount') ||
-          !isCount('handlerCount') ||
-          !isCount('unsupportedHandlerCount') ||
-          events is! List ||
-          events.length > 64 ||
-          handlerTypes is! List ||
-          handlerTypes.length > 64 ||
-          unsupportedTypes is! List ||
-          unsupportedTypes.length > 64 ||
-          warningCodes is! List ||
-          warningCodes.length > 128) {
+          eventCount is! int || eventCount < 0 ||
+          matcherGroupCount is! int || matcherGroupCount < 0 ||
+          handlerCount is! int || handlerCount < 0 ||
+          unsupportedHandlerCount is! int || unsupportedHandlerCount < 0 ||
+          rawEvents is! List || rawEvents.length > 64 ||
+          eventCount != rawEvents.length ||
+          rawHandlerTypes is! List || rawHandlerTypes.length > 64 ||
+          rawUnsupportedTypes is! List || rawUnsupportedTypes.length > 64 ||
+          rawWarnings is! List || rawWarnings.length > 128) {
         throw const FormatException('plugin_component_hook_metadata');
       }
-      for (final event in events) {
-        if (event is! Map ||
-            event['eventName'] is! String ||
-            !RegExp(r'^[A-Za-z][A-Za-z0-9]{0,63}
-      name: name,
-      relativePath: relativePath,
-      status: status,
-      digest: digest,
-      sizeBytes: sizeBytes,
-      promptMetadata: promptMetadata == null
-          ? null
-          : Map<String, Object?>.unmodifiable(promptMetadata),
-      hookMetadata: hookMetadata,
-    );
-  }
-}
-
-bool _isSafePluginRelativePath(String value) {
-  if (value.isEmpty ||
-      value.startsWith('/') ||
-      value.contains(String.fromCharCode(92)) ||
-      value.contains(':') ||
-      value.codeUnits.any((unit) => unit < 0x20 || unit == 0x7f)) {
-    return false;
-  }
-  final parts = value.split('/');
-  return parts.every(
-    (part) => part.isNotEmpty && part != '.' && part != '..',
-  );
-}
-)
-                .hasMatch(event['eventName'] as String) ||
-            event['matcherGroupCount'] is! int ||
-            event['handlerCount'] is! int) {
+      final safeEvents = <Map<String, Object?>>[];
+      for (final item in rawEvents) {
+        if (item is! Map ||
+            item['eventName'] is! String ||
+            !RegExp(r'^[A-Za-z][A-Za-z0-9]{0,63}$').hasMatch(item['eventName'] as String) ||
+            item['matcherGroupCount'] is! int ||
+            (item['matcherGroupCount'] as int) < 0 ||
+            item['handlerCount'] is! int ||
+            (item['handlerCount'] as int) < 0) {
           throw const FormatException('plugin_component_hook_metadata');
         }
+        safeEvents.add(Map<String, Object?>.unmodifiable({
+          'eventName': item['eventName'],
+          'matcherGroupCount': item['matcherGroupCount'],
+          'handlerCount': item['handlerCount'],
+        }));
       }
-      for (final item in <Object?>[
-        ...handlerTypes,
-        ...unsupportedTypes,
-      ]) {
-        if (item is! String ||
-            !RegExp(r'^[A-Za-z][A-Za-z0-9_-]{0,31}
-      name: name,
-      relativePath: relativePath,
-      status: status,
-      digest: digest,
-      sizeBytes: sizeBytes,
-      promptMetadata: promptMetadata == null
-          ? null
-          : Map<String, Object?>.unmodifiable(promptMetadata),
-    );
-  }
-}
-
-bool _isSafePluginRelativePath(String value) {
-  if (value.isEmpty ||
-      value.startsWith('/') ||
-      value.contains(String.fromCharCode(92)) ||
-      value.contains(':') ||
-      value.codeUnits.any((unit) => unit < 0x20 || unit == 0x7f)) {
-    return false;
-  }
-  final parts = value.split('/');
-  return parts.every(
-    (part) => part.isNotEmpty && part != '.' && part != '..',
-  );
-}
-).hasMatch(item)) {
+      List<String> readTokens(Object? value) {
+        if (value is! List ||
+            value.any((item) => item is! String ||
+                !RegExp(r'^[A-Za-z][A-Za-z0-9_-]{0,31}$').hasMatch(item))) {
           throw const FormatException('plugin_component_hook_metadata');
         }
+        return List<String>.unmodifiable(value.cast<String>());
       }
-      for (final item in warningCodes) {
+      final safeWarnings = <String>[];
+      for (final item in rawWarnings) {
         if (item is! String ||
             item.length > 96 ||
-            !RegExp(r'^[a-z0-9_:-]+
-      name: name,
-      relativePath: relativePath,
-      status: status,
-      digest: digest,
-      sizeBytes: sizeBytes,
-      promptMetadata: promptMetadata == null
-          ? null
-          : Map<String, Object?>.unmodifiable(promptMetadata),
-    );
-  }
-}
-
-bool _isSafePluginRelativePath(String value) {
-  if (value.isEmpty ||
-      value.startsWith('/') ||
-      value.contains(String.fromCharCode(92)) ||
-      value.contains(':') ||
-      value.codeUnits.any((unit) => unit < 0x20 || unit == 0x7f)) {
-    return false;
-  }
-  final parts = value.split('/');
-  return parts.every(
-    (part) => part.isNotEmpty && part != '.' && part != '..',
-  );
-}
-).hasMatch(item)) {
+            !RegExp(r'^[a-z0-9_:-]+$').hasMatch(item)) {
           throw const FormatException('plugin_component_hook_metadata');
         }
+        safeWarnings.add(item);
       }
       hookMetadata = Map<String, Object?>.unmodifiable({
-        ...hookMetadata,
-        'events': List<Object?>.unmodifiable(
-          events.map((event) => Map<String, Object?>.unmodifiable(
-            Map<String, Object?>.from(event as Map),
-          )),
-        ),
-        'handlerTypes': List<String>.unmodifiable(handlerTypes.cast<String>()),
-        'unsupportedHandlerTypes':
-            List<String>.unmodifiable(unsupportedTypes.cast<String>()),
-        'warningCodes': List<String>.unmodifiable(warningCodes.cast<String>()),
+        'schemaVersion': 1,
+        'parseStatus': parseStatus,
+        'eventCount': eventCount,
+        'matcherGroupCount': matcherGroupCount,
+        'handlerCount': handlerCount,
+        'unsupportedHandlerCount': unsupportedHandlerCount,
+        'events': List<Map<String, Object?>>.unmodifiable(safeEvents),
+        'handlerTypes': readTokens(rawHandlerTypes),
+        'unsupportedHandlerTypes': readTokens(rawUnsupportedTypes),
+        'warningCodes': List<String>.unmodifiable(safeWarnings),
       });
     }
     return PluginComponentDescriptor(
@@ -245,6 +173,7 @@ bool _isSafePluginRelativePath(String value) {
       promptMetadata: promptMetadata == null
           ? null
           : Map<String, Object?>.unmodifiable(promptMetadata),
+      hookMetadata: hookMetadata,
     );
   }
 }
