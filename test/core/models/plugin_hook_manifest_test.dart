@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:Kelivo/core/models/plugin_component.dart';
 import 'package:Kelivo/core/models/plugin_hook_manifest.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -75,7 +76,7 @@ void main() {
           'FutureEvent': [
             {
               'hooks': [
-                {'type': 'future_runtime'},
+                {'type': 'Future_Runtime'},
               ],
             },
           ],
@@ -85,7 +86,7 @@ void main() {
 
     expect(parsed.handlerCount, 1);
     expect(parsed.unsupportedHandlerCount, 1);
-    expect(parsed.unsupportedHandlerTypes, ['future_runtime']);
+    expect(parsed.unsupportedHandlerTypes, ['Future_Runtime']);
     expect(parsed.warningCodes, ['unsupported_handler_type:future_runtime']);
   });
 
@@ -134,7 +135,7 @@ void main() {
     );
     expect(
       () => PluginHookManifest.parse(
-        '{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"echo","timeout":121}]}]}}',
+        '{"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"echo","timeout":601}]}]}}',
       ),
       throwsA(isA<FormatException>()),
     );
@@ -144,6 +145,15 @@ void main() {
       ),
       throwsA(isA<FormatException>()),
     );
+  });
+
+  test('accepts vendor timeout values but flags the runtime ceiling', () {
+    final parsed = PluginHookManifest.parse(
+      '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"echo","timeout":600}]}]}}',
+    );
+
+    expect(parsed.handlerCount, 1);
+    expect(parsed.warningCodes, ['timeout_exceeds_runtime_limit']);
   });
 
   test('bounds manifest size, events and total handlers', () {
@@ -163,6 +173,47 @@ void main() {
     expect(
       () => PluginHookManifest.fromJson({'hooks': events}),
       throwsA(isA<FormatException>()),
+    );
+    final tooManyHandlers = <String, Object?>{
+      'hooks': <String, Object?>{
+        for (var index = 0; index < 9; index++)
+          'Event$index': <Object?>[
+            {
+              'hooks': List<Object?>.generate(
+                29,
+                (_) => <String, Object?>{'type': 'future_runtime'},
+              ),
+            },
+          ],
+      },
+    };
+    expect(
+      () => PluginHookManifest.fromJson(tooManyHandlers),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('sanitized Hook metadata survives Plugin component round-trip', () {
+    final hookMetadata = PluginHookManifest.parse(
+      '{"hooks":{"SessionStart":[{"hooks":[{"type":"Future_Runtime"}]}]}}',
+    ).toMetadata();
+    final descriptor = PluginComponentDescriptor(
+      kind: 'hook',
+      name: 'hooks',
+      relativePath: 'hooks/hooks.json',
+      status: 'disabled_by_default',
+      digest: 'sha256:NaN',
+      sizeBytes: 42,
+      hookMetadata: hookMetadata,
+    );
+
+    final restored = PluginComponentDescriptor.fromJson(descriptor.toJson());
+
+    expect(restored.hookMetadata?['parseStatus'], 'valid');
+    expect(restored.hookMetadata?['unsupportedHandlerTypes'], ['Future_Runtime']);
+    expect(
+      restored.hookMetadata?['warningCodes'],
+      ['unsupported_handler_type:future_runtime'],
     );
   });
 

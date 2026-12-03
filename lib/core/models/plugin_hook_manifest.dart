@@ -22,7 +22,8 @@ final class PluginHookManifest {
   static const int maxMatcherGroups = 128;
   static const int maxHandlers = 256;
   static const int maxHandlersPerGroup = 32;
-  static const int maxTimeoutSeconds = 120;
+  static const int maxTimeoutSeconds = 600;
+  static const int maxRuntimeTimeoutSeconds = 120;
 
   static const Set<String> _supportedHandlerTypes = <String>{
     'command',
@@ -146,7 +147,7 @@ final class PluginHookManifest {
               break;
             default:
               unsupportedTypes.add(type);
-              warningCodes.add('unsupported_handler_type:$type');
+              warningCodes.add('unsupported_handler_type:${type.toLowerCase()}');
               break;
           }
 
@@ -158,6 +159,9 @@ final class PluginHookManifest {
                 timeout > maxTimeoutSeconds ||
                 timeout != timeout.roundToDouble()) {
               throw const FormatException('plugin_hook_manifest_timeout');
+            }
+            if (timeout > maxRuntimeTimeoutSeconds) {
+              warningCodes.add('timeout_exceeds_runtime_limit');
             }
           }
           for (final flag in const <String>['async', 'once']) {
