@@ -202,7 +202,7 @@ void main() {
       name: 'hooks',
       relativePath: 'hooks/hooks.json',
       status: 'disabled_by_default',
-      digest: 'sha256:NaN',
+      digest: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
       sizeBytes: 42,
       hookMetadata: hookMetadata,
     );
