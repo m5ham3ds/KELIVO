@@ -1,6 +1,6 @@
 # Phase 14F — Agents, Commands, Hooks & Multi-Agent Orchestration
 
-**الحالة المرجعية — 30 نوفمبر 2026:** Phase 14F **مستمرة وغير مقبولة بعد**. آخر رأس main هو 98d47639f6300ce84ddf8271023c311350734922، وآخر CI هو #241 بنجاح كامل. التنفيذ الحالي أكبر من حالة التقرير السابق: AgentExecutor مربوط بالمحادثة، وStructured Handoff وenabled-only Plugin gate وربط الإلغاء موجودة بالفعل. لم ينفذ هذا التحديث أي تعديل على كود التطبيق أو الاختبارات؛ هو مزامنة للتقرير فقط.
+**الحالة المرجعية — مراجعة 3 ديسمبر 2026:** Phase 14F **مستمرة وغير مقبولة بعد**. رأس `main` الحالي هو `79ba6507ff7d996e8d09e30c33534896cd439f15`، وآخر تشغيل موثق هو CI #247 بتاريخ 30 نوفمبر 2026 ونتيجته نجاح كامل. اجتازت بوابة Phase 14F فيه 27 حالة، بما فيها 12 اختباراً مستقلاً لعقد Structured Handoff serialization/deserialization. لا تزال اختبارات `AgentExecutor.execute` runtime وHooks وPlugin Commands والتكاملات النهائية مطلوبة قبل الإغلاق.
 
 ## 1. خط الأساس والتغييرات المدمجة على main
 
@@ -44,35 +44,43 @@
 
 ## 5. CI وسجل البناء
 
-### CI #241 — آخر تحقق ناجح
+### CI #247 — آخر تحقق ناجح
 
-[فتح GitHub Actions #241](https://github.com/m5ham3ds/KELIVO/actions/runs/46270882088)
+[فتح GitHub Actions #247](https://github.com/m5ham3ds/KELIVO/actions/runs/46506189049)
 
-- رأس التشغيل: 98d47639f6300ce84ddf8271023c311350734922.
-- Android audit/build: **43/43 خطوة ناجحة**.
-- Report job: **9/9 خطوات ناجحة**.
-- Flutter Analyze: نجاح.
-- Phase 14F bounded read-only Agent/Command frontmatter + Plugin inventory: **15 اختباراً ناجحاً**.
-- Android JVM/Robolectric: نجاح.
-- Phase 13P Android Emulator E2E: نجاح.
-- ARM64 APK build وABI verification وSHA-256 وArtifact upload: نجاح.
-- لا توجد خطوات فاشلة أو متخطاة في الوظيفتين.
+- رأس التشغيل: `79ba6507ff7d996e8d09e30c33534896cd439f15` على `main`.
+- وقت التشغيل المسجل: 30 نوفمبر 2026، من 20:27:14 إلى 20:53:33 UTC.
+- خطوات خط الأنابيب الأساسية: **37/37 ناجحة**؛ كما اكتملت خطوات الإعداد والتنظيف اللاحقة بنجاح.
+- وظيفة جمع السجلات وإنشاء التقرير ورفعه اكتملت بنجاح.
+- Flutter Analyze وAndroid-only audit والتوطين العربي: نجاح.
+- Environment lifecycle وPhase 14A و14B و14E و14F: نجاح.
+- Gemini/OAuth وRemote Skills 14C.4 وMCP/STDIO 13Q/14D: نجاح.
+- Android JVM/Robolectric وPhase 13P Emulator E2E: نجاح.
+- ARM64 APK وABI verification وSHA-256 ورفع Artifact: نجاح.
+- لا توجد خطوة CI فاشلة.
 
-**APK #241**
-- الاسم: Kelivo-Android-arm64-v8a-1.3.4+84-release.apk.
-- الحجم: 41,976,379 bytes.
-- ABI: arm64-v8a.
-- SHA-256: 267724cdc8e15fbadd8b03fc1324f70f6c808b94841d4e401abbd60f1c899c0e.
-- APK Artifact: 15314044514.
-- Build report: 15315101339.
-- Raw diagnostics: 15314886782.
+**Phase 14F في #247 — 27 اختباراً ناجحاً**
+- `plugin_prompt_descriptor_test.dart`: 6 حالات Agent/Command descriptors.
+- `agent_handoff_test.dart`: 12 حالة لعقد Structured Handoff، تشمل round-trip، terminal outcomes، عدم حفظ task/prompt، schema version، result digest، حدود الأحجام، Artifact references، وصحة error fields.
+- `plugin_manifest_service_test.dart`: 9 حالات جرد/استيراد/تحديث/rollback/رفض المسارات الخطرة وعدم تنفيذ Scripts عند inspection/install.
+- الإجمالي: **27 اختباراً ناجحاً**.
 
-**حد الدليل:** خطوة Phase 14F في #241 شغّلت plugin_prompt_descriptor_test.dart وplugin_manifest_service_test.dart. لم يظهر في الـworkflow اختبار مخصص يستدعي AgentExecutor.execute أو round-trip لـAgentHandoffEnvelope أثناء runtime. Analyze ونجاح APK لا يعوضان هذا الاختبار.
+**APK #247**
+- الاسم: `Kelivo-Android-arm64-v8a-1.3.4+84-release.apk`.
+- الحجم: **41,976,783 bytes**.
+- ABI: `arm64-v8a` فقط.
+- SHA-256: `f5004b0c2853a59371afb54bae00f5aa26d286d10521bb07e57c45aa2567ed23`.
+- APK Artifact: [15422942162](https://github.com/m5ham3ds/KELIVO/actions/runs/46506189049/artifacts/15422942162).
+- Build report Artifact: [15423361783](https://github.com/m5ham3ds/KELIVO/actions/runs/46506189049/artifacts/15423361783).
+
+**حدود الدليل:** نجاح #247 يثبت تنفيذ الاختبارات المدرجة أعلاه فقط. لا يوجد اختبار runtime مخصص يستدعي `AgentExecutor.execute` ويغطي authorization وenabled/disabled Plugin وsource digest وtool allowlist ومنع privilege escalation والحدود والمهلة والإلغاء والفشل. كما لا توجد بعد بوابة قبول مكتملة لـHook registry أو Plugin Commands/Hook commands، ولا تكامل تقدم Agent وArtifact Ledger. نجاح Handoff model tests لا يعادل إثبات Handoff end-to-end. لذلك تظل Phase 14F مفتوحة ولا يبدأ 14G بعد.
+
+**ملاحظات تشغيلية:** سجل المحاكي يظهر محاولات ADB غير ناجحة أثناء بدء التشغيل، ثم بدأ daemon واستمرت اختبارات Android Emulator حتى نجاح Phase 13P E2E. هذه رسائل استرداد أثناء bootstrap وليست خطوة CI فاشلة. كما أن CI لا يشغّل كامل Flutter root unit/widget suite ولا كل runners التاريخية 13E–13O. ومشكلة Release signing الثابت وتحديث APK فوق نسخة مثبتة ما زالت مانع إصدار مستقلاً.
 
 ## 6. ما تبقى لإغلاق 14F
 
 1. اختبارات Agent runtime: موافقة مستقلة، رفض Plugin بحالة installed/disabled، تطابق digest، tool allowlist، رفض privilege escalation، تطبيق disallowedTools، حدود الجولات والاستدعاءات والمخرجات، timeout، cancellation، والفشل.
-2. اختبارات Handoff: serialization/deserialization، schema version، حدود الحجم، digest integrity، حالات denied/failed/cancelled/timed_out، وعدم تسريب الأسرار أو نصوص/بيانات حساسة غير لازمة.
+2. استكمال قبول Handoff في سياق runtime: ربط نواتج AgentExecutor الفعلية بالـEnvelope المحفوظ في ToolCall، والتحقق من round-trip بعد إعادة تحميل المحادثة، وسلامة Artifact references وعدم تسريب الأسرار. اختبارات النموذج المستقلة لهذه البنية اجتازت 12 حالة في CI #247.
 3. Hook registry typed للأحداث المسموحة، ترتيب حتمي، timeout، failure isolation وسياسة إيقاف؛ كل Hook معطل افتراضياً.
 4. Plugin Commands وHook commands: manifest gates، موافقة قبل كل عملية ذات side-effect، وربط التنفيذ بالـRuntime والصلاحيات الحالية؛ لا arbitrary process execution.
 5. ربط تقدم Agent وأحداث الجولات والأدوات برسالة المحادثة.

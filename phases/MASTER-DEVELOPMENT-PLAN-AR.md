@@ -1382,14 +1382,16 @@ KELIVO يجب أن يكون **نواة محادثة ووكلاء وإدارة إ
 
 ### دليل CI الأخير
 
-[CI #241](https://github.com/m5ham3ds/KELIVO/actions/runs/46270882088) على commit 98d47639f6300ce84ddf8271023c311350734922:
-- Android audit/build: 43/43 خطوة ناجحة.
-- Report job: 9/9 خطوات ناجحة.
-- Phase 14F parser/Plugin inventory: 15 اختباراً ناجحاً.
-- Android JVM/Robolectric وPhase 13P Emulator وARM64 APK: نجاح.
-- APK: 41,976,379 bytes؛ SHA-256 267724cdc8e15fbadd8b03fc1324f70f6c808b94841d4e401abbd60f1c899c0e؛ Artifact ID 15314044514.
+[CI #247](https://github.com/m5ham3ds/KELIVO/actions/runs/46506189049) على `main` commit `79ba6507ff7d996e8d09e30c33534896cd439f15`، بتاريخ 30 نوفمبر 2026:
+- خطوات خط الأنابيب الأساسية: 37/37 ناجحة؛ ووظيفة التقرير اكتملت بنجاح.
+- Flutter Analyze وEnvironment lifecycle وPhase 14A/14B/14E: نجاح.
+- Phase 14F descriptors + Structured Handoff + Plugin manifest: **27 اختباراً ناجحاً** (6 + 12 + 9).
+- Gemini/OAuth و14C.4 Remote Skills و13Q/14D real STDIO: نجاح.
+- Android JVM/Robolectric و13P Emulator E2E وARM64 Release APK: نجاح.
+- APK: 41,976,783 bytes؛ SHA-256 `f5004b0c2853a59371afb54bae00f5aa26d286d10521bb07e57c45aa2567ed23`؛ Artifact ID `15422942162`.
+- [Build report](https://github.com/m5ham3ds/KELIVO/actions/runs/46506189049/artifacts/15423361783).
 
-**حد الدليل:** الاختبارات الخمسة عشر لا تشغل AgentExecutor/Handoff runtime مباشرة، ولا تثبت allowlist/deny escalation/timeout/cancel/failure-isolation في runtime. كما لا تشغل الـworkflow كامل Flutter root unit/widget suite ولا جميع runners التاريخية 13E–13O.
+**حد الدليل:** اختبارات 14F في #247 غطت descriptors وHandoff model serialization وPlugin inventory، ولم تستدعِ `AgentExecutor.execute` في runtime. لم تُقبل بعد Hooks وPlugin Commands/Hook commands أو Agent progress UI وArtifact Ledger integration. لذلك لا تزال 14F مفتوحة، ويظل بدء 14G محظوراً حتى استيفاء بوابة القبول الكاملة.
 
 ### ما تبقى لإغلاق 14F
 

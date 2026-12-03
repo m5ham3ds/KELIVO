@@ -1,6 +1,6 @@
 # KELIVO — فهرس المراحل والحالة
 
-هذه الصفحة هي المدخل الحالي لخطة المشروع. تقارير التشغيل الأقدم أدناه محفوظة كسجلات تاريخية؛ حالة التطوير المرجعية الحالية على main هي Phase 14F وفق CI #241، ويُرجع إلى تقرير التدقيق والمزامنة المؤرخ 30 نوفمبر 2026 عند وجود اختلاف.
+هذه الصفحة هي المدخل الحالي لخطة المشروع. تقارير التشغيل الأقدم أدناه محفوظة كسجلات تاريخية؛ حالة التطوير المرجعية الحالية على main هي Phase 14F وفق CI #247، الذي تمت مراجعته في 3 ديسمبر 2026. تبقى 14F مفتوحة حتى قبول Agent runtime وHooks وPlugin Commands وبقية بنود المرحلة.
 
 ## مشكلة تحديث APK فوق النسخة المثبتة — مانع إصدار حرج
 
@@ -9,33 +9,31 @@
 - **التقرير الملزم:** [ANDROID-APK-IN-PLACE-UPDATE-FAILURE-REPORT-AR.md](ANDROID-APK-IN-PLACE-UPDATE-FAILURE-REPORT-AR.md)
 - **الحالة:** السبب مؤكد؛ الإصلاح لم يُنفّذ بعد؛ جميع معايير القبول في التقرير مطلوبة قبل إغلاق المشكلة.
 
-## أحدث بناء ناجح — CI #241
+## أحدث بناء ناجح — CI #247
 
-[GitHub Actions #241](https://github.com/m5ham3ds/KELIVO/actions/runs/46270882088) اكتمل بنجاح على main commit 98d47639f6300ce84ddf8271023c311350734922 بتاريخ 29 نوفمبر 2026.
+[GitHub Actions #247](https://github.com/m5ham3ds/KELIVO/actions/runs/46506189049) اكتمل بنجاح على `main` عند الالتزام الكامل `79ba6507ff7d996e8d09e30c33534896cd439f15`. وفق تقرير البناء المؤرخ **30 نوفمبر 2026**:
 
-- وظيفة Android audit/build: **43/43 خطوة ناجحة**.
-- وظيفة جمع السجلات ونشر التقرير: **9/9 خطوات ناجحة**.
-- Android-only audit وFlutter Analyze والتوطين العربي: نجاح.
-- Environment lifecycle وPhase 14A و14B و14F Agent/Command parser و14E Tool Registry وGemini/OAuth و14C.4 و13Q/14D real STDIO: نجاح.
-- اختبارات الحزم المحلية: نجاح.
-- Android JVM/Robolectric: نجاح.
-- Phase 13P Android Emulator E2E: نجاح.
-- Android ARM64 APK وABI verification وSHA-256 ورفع Artifact: نجاح.
-- لم توجد خطوة فاشلة أو متخطاة في الوظيفتين.
+- خطوات خط الأنابيب الأساسية: **37/37 ناجحة**، وجميع خطوات الإعداد والتنظيف اللاحقة ناجحة.
+- وظيفة جمع السجلات ونشر التقرير اكتملت بنجاح.
+- Flutter Analyze، فحوص Android-only والتوطين العربي، Environment lifecycle، وPhase 14A/14B/14E/14F: نجاح.
+- اختبارات Gemini/OAuth وRemote Skills 14C.4 وMCP/STDIO 13Q/14D: نجاح.
+- اختبارات Android JVM/Robolectric وPhase 13P على المحاكي: نجاح.
+- ARM64 Release APK وABI verification وSHA-256 ورفع الـArtifact: نجاح.
+- لم تسجل وظائف التشغيل أي خطوة فاشلة.
 
-**APK — CI #241**
-- الاسم: Kelivo-Android-arm64-v8a-1.3.4+84-release.apk.
-- الحجم الفعلي: **41,976,379 bytes**.
-- ABI: arm64-v8a فقط.
-- SHA-256: 267724cdc8e15fbadd8b03fc1324f70f6c808b94841d4e401abbd60f1c899c0e.
-- APK Artifact ID: 15314044514.
-- Build report Artifact ID: 15315101339.
-- Raw diagnostics Artifact ID: 15314886782.
-- [APK ARM64](https://github.com/m5ham3ds/KELIVO/actions/runs/46270882088/artifacts/15314044514).
-- [Build report](https://github.com/m5ham3ds/KELIVO/actions/runs/46270882088/artifacts/15315101339).
-- [Raw diagnostics](https://github.com/m5ham3ds/KELIVO/actions/runs/46270882088/artifacts/15314886782).
+**بوابة Phase 14F في CI #247:** نجحت **27 حالة** عبر ملفات Plugin Prompt Descriptor وAgent Handoff وPlugin Manifest. يتضمن ذلك 12 اختباراً لعقد Handoff (التسلسل وفك التسلسل، حالات النتيجة، سلامة digest وحدود الحجم ومراجع Artifacts)، و6 حالات للـAgent/Command descriptors، و9 حالات لفهرس Plugin.
 
-**حدود الإثبات:** خطوة Phase 14F المخصصة شغّلت plugin_prompt_descriptor_test.dart وplugin_manifest_service_test.dart ونجحت **15 حالة**؛ لم تشغّل AgentExecutor أو AgentHandoff runtime مباشرة. الـworkflow لا يشغّل كامل Flutter root unit/widget suite ولا جميع runners التاريخية لـ13E–13O. نجاح Emulator لا يثبت Force Stop على هاتف فعلي. كما أن إعداد Release الحالي يستخدم debug signing fallback إذا غاب android/key.properties؛ لذلك لا يُعد هذا APK دليلاً على توقيع دائم أو على إمكانية تحديث نسخة سابقة.
+**APK — CI #247**
+- الاسم: `Kelivo-Android-arm64-v8a-1.3.4+84-release.apk`.
+- الحجم الفعلي: **41,976,783 bytes**.
+- ABI: `arm64-v8a` فقط.
+- SHA-256: `f5004b0c2853a59371afb54bae00f5aa26d286d10521bb07e57c45aa2567ed23`.
+- APK Artifact ID: `15422942162`.
+- Build report Artifact ID: `15423361783`.
+- [APK ARM64](https://github.com/m5ham3ds/KELIVO/actions/runs/46506189049/artifacts/15422942162).
+- [Build report والسجلات الخام](https://github.com/m5ham3ds/KELIVO/actions/runs/46506189049/artifacts/15423361783).
+
+**قرار القبول:** نجاح CI #247 يثبت نجاح البوابات التي شغّلها، لكنه لا يغلق Phase 14F. لا يزال التشغيل المباشر لـ`AgentExecutor.execute` غير مغطى باختبارات runtime مستقلة؛ كما أن Hooks وPlugin Commands وواجهة تقدم Agent وربط Artifact Ledger لم تكتمل. لذلك تبقى 14F نشطة، ولا يبدأ 14G قبل قبولها. تفاصيل المراجعة في [تقرير التحقق وقرار المرحلة](CI-247-VERIFICATION-AND-PHASE-14F-DECISION-2026-12-03-AR.md).
 
 ## الحالة الحالية للمراحل
 
