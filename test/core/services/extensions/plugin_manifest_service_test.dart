@@ -79,7 +79,35 @@ Agent prompt body stays in the Markdown file only.
       'skills/summarizer/references/guide.md',
       '# Supporting reference',
     );
-    await writePluginFile('hooks/hooks.json', '{"hooks": {}}');
+    await writePluginFile(
+      'hooks/hooks.json',
+      r'''{
+        "hooks": {
+          "PreToolUse": [
+            {
+              "matcher": "Write|Edit",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "touch /tmp/kelivo-plugin-hook-must-not-run",
+                  "timeout": 5
+                }
+              ]
+            }
+          ],
+          "Stop": [
+            {
+              "hooks": [
+                {
+                  "type": "prompt",
+                  "prompt": "HOOK_PROMPT_MUST_NOT_PERSIST"
+                }
+              ]
+            }
+          ]
+        }
+      }''',
+    );
     await writePluginFile('.mcp.json', '{"mcpServers": {}}');
     await writePluginFile(
       'scripts/not-executed.sh',
@@ -126,6 +154,16 @@ Agent prompt body stays in the Markdown file only.
           .status,
       'disabled_by_default',
     );
+    final hook = inspection.components.singleWhere((item) => item.kind == 'hook');
+    expect(hook.hookMetadata?['parseStatus'], 'valid');
+    expect(hook.hookMetadata?['eventCount'], 2);
+    expect(hook.hookMetadata?['matcherGroupCount'], 2);
+    expect(hook.hookMetadata?['handlerCount'], 2);
+    expect(hook.hookMetadata?['handlerTypes'], ['command', 'prompt']);
+    final persistedHookMetadata = hook.toJson().toString();
+    expect(persistedHookMetadata, isNot(contains('touch /tmp/')));
+    expect(persistedHookMetadata, isNot(contains('HOOK_PROMPT_MUST_NOT_PERSIST')));
+    expect(persistedHookMetadata, isNot(contains('Write|Edit')));
     expect(
       inspection.components
           .where((item) => item.kind == 'script')
@@ -160,6 +198,26 @@ Agent prompt body stays in the Markdown file only.
     ]));
     expect(agentMetadata.toString(), isNot(contains('Agent prompt body stays')));
     expect(inspection.fileCount, greaterThanOrEqualTo(8));
+  });
+
+
+  test('invalid Hook JSON is reported but remains inert and installable', () async {
+    await writePluginFile('hooks/hooks.json', '{"hooks": [');
+    final inspection = await service.inspectDirectory(source);
+
+    expect(inspection.canInstall, isTrue);
+    expect(
+      inspection.warnings,
+      contains(
+        predicate<String>(
+          (warning) => warning.contains('plugin_hook_hooks:plugin_hook_manifest_invalid_json'),
+        ),
+      ),
+    );
+    final hook = inspection.components.singleWhere((item) => item.kind == 'hook');
+    expect(hook.status, 'disabled_by_default');
+    expect(hook.hookMetadata?['parseStatus'], 'invalid');
+    expect(hook.hookMetadata?['handlerCount'], 0);
   });
 
   test('rejects traversal and missing declared paths before installation', () async {
