@@ -9,8 +9,8 @@ final class PluginComponentDescriptor {
     required this.digest,
     required this.sizeBytes,
     this.promptMetadata,
-  });
     this.hookMetadata,
+  });
 
   static const allowedStatuses = <String>{
     'inspect_only',
