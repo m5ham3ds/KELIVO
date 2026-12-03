@@ -31,7 +31,7 @@ void main() {
     final registry = PluginHookRegistry();
     var calls = 0;
     registry.register(
-      _registration(callback: (_) async => calls++),
+      _registration(callback: (_) async { calls++; }),
     );
 
     expect(registry.isEnabled('plugin-a', 'hook-a'), isFalse);
@@ -90,7 +90,7 @@ void main() {
           pluginId: 'z-plugin',
           hookId: 'same',
           priority: 20,
-          callback: (_) async => order.add('late'),
+          callback: (_) async { order.add('late'); },
         ),
       )
       ..register(
@@ -98,7 +98,7 @@ void main() {
           pluginId: 'b-plugin',
           hookId: 'b',
           priority: 10,
-          callback: (_) async => order.add('b'),
+          callback: (_) async { order.add('b'); },
         ),
       )
       ..register(
@@ -106,7 +106,7 @@ void main() {
           pluginId: 'a-plugin',
           hookId: 'z',
           priority: 10,
-          callback: (_) async => order.add('a-z'),
+          callback: (_) async { order.add('a-z'); },
         ),
       )
       ..register(
@@ -114,7 +114,7 @@ void main() {
           pluginId: 'a-plugin',
           hookId: 'a',
           priority: 10,
-          callback: (_) async => order.add('a-a'),
+          callback: (_) async { order.add('a-a'); },
         ),
       );
     for (final item in [
@@ -154,7 +154,7 @@ void main() {
         _registration(
           hookId: 'second',
           priority: 2,
-          callback: (_) async => laterRan = true,
+          callback: (_) async { laterRan = true; },
         ),
       );
     for (final id in ['first', 'second']) {
@@ -194,7 +194,7 @@ void main() {
         _registration(
           hookId: 'fast',
           priority: 2,
-          callback: (_) async => laterRan = true,
+          callback: (_) async { laterRan = true; },
         ),
       );
     for (final id in ['slow', 'fast']) {
@@ -230,7 +230,7 @@ void main() {
         _registration(
           hookId: 'later',
           priority: 2,
-          callback: (_) async => laterRan = true,
+          callback: (_) async { laterRan = true; },
         ),
       );
     for (final id in ['stopper', 'later']) {

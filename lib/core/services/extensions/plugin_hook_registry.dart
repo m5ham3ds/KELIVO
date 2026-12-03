@@ -294,7 +294,12 @@ final class PluginHookRegistry {
 }
 
 Map<String, Object?> _freezeHookMap(Map<String, Object?> value) {
-  final encoded = jsonEncode(value);
+  late final String encoded;
+  try {
+    encoded = jsonEncode(value);
+  } on Object {
+    throw const PluginHookRegistryException('hook_context_invalid');
+  }
   if (utf8.encode(encoded).length > PluginHookRegistry.maxContextBytes) {
     throw const PluginHookRegistryException('hook_context_too_large');
   }
