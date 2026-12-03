@@ -65,8 +65,25 @@ final class AgentExecutionResult {
 /// Executes one inspected Plugin Agent through KELIVO's existing Tool Registry
 /// and permission-aware tool gateway. It does not run shell commands, Plugin
 /// Commands, Hooks, MCP server declarations, or nested Agents.
+/// Stream adapter used by AgentExecutor. Production defaults to
+/// ChatApiService; tests can supply deterministic provider rounds without
+/// depending on network or OAuth state.
+typedef AgentExecutionMessageStream = Stream<StreamChunk> Function({
+  required ProviderConfig config,
+  required String modelId,
+  required List<Map<String, dynamic>> messages,
+  required String requestId,
+  required bool stream,
+  required int maxTokens,
+  required List<Map<String, dynamic>>? tools,
+  required ToolCallHandler? onToolCall,
+});
+
 final class AgentExecutor {
-  const AgentExecutor();
+  const AgentExecutor({this.messageStream});
+
+  /// Optional provider-round adapter. Leave null in production.
+  final AgentExecutionMessageStream? messageStream;
 
   static const int maxAgentFileBytes = 256 * 1024;
   static const int maxTaskCharacters = 8192;
@@ -227,7 +244,9 @@ final class AgentExecutor {
     final definitions = childSession.providerDefinitions;
 
     try {
-      await for (final chunk in ChatApiService.sendMessageStream(
+      final sendMessageStream =
+          messageStream ?? ChatApiService.sendMessageStream;
+      await for (final chunk in sendMessageStream(
         config: config,
         modelId: modelId,
         requestId: requestId,
