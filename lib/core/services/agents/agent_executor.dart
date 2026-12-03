@@ -62,9 +62,6 @@ final class AgentExecutionResult {
   final Duration duration;
 }
 
-/// Executes one inspected Plugin Agent through KELIVO's existing Tool Registry
-/// and permission-aware tool gateway. It does not run shell commands, Plugin
-/// Commands, Hooks, MCP server declarations, or nested Agents.
 /// Stream adapter used by AgentExecutor. Production defaults to
 /// ChatApiService; tests can supply deterministic provider rounds without
 /// depending on network or OAuth state.
@@ -79,6 +76,9 @@ typedef AgentExecutionMessageStream = Stream<StreamChunk> Function({
   required ToolCallHandler? onToolCall,
 });
 
+/// Executes one inspected Plugin Agent through KELIVO's existing Tool Registry
+/// and permission-aware tool gateway. It does not run shell commands, Plugin
+/// Commands, Hooks, MCP server declarations, or nested Agents.
 final class AgentExecutor {
   const AgentExecutor({this.messageStream});
 

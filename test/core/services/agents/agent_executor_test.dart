@@ -33,9 +33,9 @@ void main() {
     pluginRoot = await Directory.systemTemp.createTemp(
       'kelivo-agent-executor-test-',
     );
-    final agents = Directory('\${pluginRoot.path}/agents');
+    final agents = Directory('${pluginRoot.path}/agents');
     await agents.create(recursive: true);
-    agentFile = File('\${agents.path}/reviewer.md');
+    agentFile = File('${agents.path}/reviewer.md');
     component = await _writeAgentFixture(pluginRoot);
   });
 
@@ -483,7 +483,7 @@ ToolRegistryCallGateway _gateway({
 Future<PluginComponentDescriptor> _writeAgentFixture(
   Directory root,
 ) async {
-  final file = File('\${root.path}/agents/reviewer.md');
+  final file = File('${root.path}/agents/reviewer.md');
   await file.writeAsString(_agentSource);
   final bytes = await file.readAsBytes();
   final closingFence = _agentSource.indexOf('\n---\n', 4);
@@ -497,7 +497,7 @@ Future<PluginComponentDescriptor> _writeAgentFixture(
     name: 'Reviewer',
     relativePath: 'agents/reviewer.md',
     status: 'inspect_only',
-    digest: 'sha256:\${sha256.convert(bytes)}',
+    digest: 'sha256:${sha256.convert(bytes)}',
     sizeBytes: bytes.length,
     promptMetadata: descriptor.toJson(),
   );
