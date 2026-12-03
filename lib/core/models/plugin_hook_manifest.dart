@@ -125,6 +125,7 @@ final class PluginHookManifest {
           switch (type) {
             case 'command':
               _requiredText(handler, 'command', 4096);
+              break;
             case 'http':
               final rawUrl = _requiredText(handler, 'url', 2048);
               final uri = Uri.tryParse(rawUrl);
@@ -134,15 +135,19 @@ final class PluginHookManifest {
                   uri.userInfo.isNotEmpty) {
                 throw const FormatException('plugin_hook_manifest_http_url');
               }
+              break;
             case 'mcp_tool':
               _requiredText(handler, 'server_name', 128);
               _requiredText(handler, 'tool_name', 128);
+              break;
             case 'prompt':
             case 'agent':
               _requiredText(handler, 'prompt', 8192);
+              break;
             default:
               unsupportedTypes.add(type);
               warningCodes.add('unsupported_handler_type:$type');
+              break;
           }
 
           final timeout = handler['timeout'];
