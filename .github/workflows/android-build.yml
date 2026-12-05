@@ -316,15 +316,15 @@ jobs:
           project_text = Path("android/build.gradle.kts").read_text()
           mirror_name = 'name = "GoogleHostedMavenCentralMirror"'
           mirror_start = project_text.find(mirror_name)
-          mirror_end = project_text.find("\\n        }", mirror_start)
           mirror_url = 'url = uri("https://maven-central.storage-download.googleapis.com/maven2/")'
           google_index = project_text.find("google()")
           mirror_index = project_text.find(mirror_url)
           central_index = project_text.find("mavenCentral()")
           if (
               mirror_start < 0
-              or mirror_end < 0
-              or "content {" in project_text[mirror_start:mirror_end]
+              or "includeGroup(" in project_text
+              or "includeGroupByRegex(" in project_text
+              or "excludeGroup(" in project_text
               or not (google_index < mirror_index < central_index)
           ):
               raise SystemExit(
@@ -364,7 +364,7 @@ jobs:
           )
           PY
           bash -n .github/scripts/run_gradle_with_network_retry.sh
-          git diff --check -- android/settings.gradle.kts
+          git diff --check -- android/settings.gradle.kts android/build.gradle.kts .github/workflows/android-build.yml .github/scripts/run_gradle_with_network_retry.sh
 
       - name: Set up Gradle for focused Android runtime tests
         id: setup_gradle
