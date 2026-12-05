@@ -8,7 +8,7 @@ if [[ "$#" -eq 0 ]]; then
   exit 2
 fi
 
-max_attempts="${GRADLE_NETWORK_RETRY_ATTEMPTS:-3}"
+max_attempts="${GRADLE_NETWORK_RETRY_ATTEMPTS:-5}"
 if [[ ! "$max_attempts" =~ ^[1-5]$ ]]; then
   echo "GRADLE_NETWORK_RETRY_ATTEMPTS must be an integer from 1 to 5." >&2
   exit 2
@@ -50,7 +50,7 @@ for ((attempt = 1; attempt <= max_attempts; attempt++)); do
     exit "$gradle_status"
   fi
 
-  delay=$((attempt * 10))
+  delay=$((attempt * 15))
   echo "Detected a transient Maven/network failure. Retrying in $delay seconds..." >&2
   sleep "$delay"
 done

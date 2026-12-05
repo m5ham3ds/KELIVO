@@ -281,7 +281,7 @@ jobs:
           ACTION_OUTCOME: ${{ steps.setup_java.outcome }}
         run: bash .github/scripts/record_ci_action.sh setup_java "Set up Java ${JAVA_VERSION}" "$ACTION_OUTCOME"
 
-      - name: Verify Kotlin plugin mirror routing for included builds
+      - name: Verify Android Maven Central mirror and retry routing
         id: gradle_repository_policy
         if: success()
         shell: bash
@@ -310,6 +310,28 @@ jobs:
                   "Kotlin marker/artifact route."
               )
 
+          # The app's project repositories must mirror every Maven Central group;
+          # limiting the hosted mirror to Robolectric still sends Kotlin, ASM,
+          # Bouncy Castle, gRPC, Netty and other transitive JARs to rate-limited Central.
+          project_text = Path("android/build.gradle.kts").read_text()
+          mirror_name = 'name = "GoogleHostedMavenCentralMirror"'
+          mirror_start = project_text.find(mirror_name)
+          mirror_end = project_text.find("\\n        }", mirror_start)
+          mirror_url = 'url = uri("https://maven-central.storage-download.googleapis.com/maven2/")'
+          google_index = project_text.find("google()")
+          mirror_index = project_text.find(mirror_url)
+          central_index = project_text.find("mavenCentral()")
+          if (
+              mirror_start < 0
+              or mirror_end < 0
+              or "content {" in project_text[mirror_start:mirror_end]
+              or not (google_index < mirror_index < central_index)
+          ):
+              raise SystemExit(
+                  "Android project repositories must route all Maven Central groups "
+                  "through the hosted mirror after Google Maven and before canonical Central."
+              )
+
           mirror_init = Path(".github/scripts/gradle-plugin-mirror.init.gradle")
           retry_runner = Path(".github/scripts/run_gradle_with_network_retry.sh")
           if not mirror_init.is_file() or not retry_runner.is_file():
@@ -329,12 +351,16 @@ jobs:
               )
           if "Received status code 429" not in retry_text or "Too Many Requests" not in retry_text:
               raise SystemExit("The Gradle retry helper does not recognize Maven Central rate limits.")
+          if (
+              "GRADLE_NETWORK_RETRY_ATTEMPTS:-5" not in retry_text
+              or "delay=$((attempt * 15))" not in retry_text
+          ):
+              raise SystemExit("The Gradle network retry window must use five bounded attempts with increasing backoff.")
 
           print(
-              "Kotlin plugin module mapping is configured; the Gradle init script "
-              "injects the hosted Maven Central mirror into plugin and dependency resolution "
-              "before every build's settings, retains the Plugin Portal for Portal-only markers, "
-              "and retries transient dependency fetch failures."
+              "Android and Plugin dependency resolution routes all Maven Central groups "
+              "through the hosted mirror before canonical Central, retains Google Maven and "
+              "Portal-only marker support, and retries transient dependency fetch failures."
           )
           PY
           bash -n .github/scripts/run_gradle_with_network_retry.sh
