@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../../models/plugin_component.dart';
 import '../../models/plugin_prompt_descriptor.dart';
 import '../extensions/agent_execution_tools.dart';
+import '../extensions/plugin_hook_registry.dart';
 import '../../providers/settings_provider.dart';
 import '../api/chat_api_service.dart';
 import '../api/stream/stream_chunk.dart';
@@ -80,10 +81,14 @@ typedef AgentExecutionMessageStream = Stream<StreamChunk> Function({
 /// and permission-aware tool gateway. It does not run shell commands, Plugin
 /// Commands, Hooks, MCP server declarations, or nested Agents.
 final class AgentExecutor {
-  const AgentExecutor({this.messageStream});
+  const AgentExecutor({this.messageStream, this.hookRegistry});
 
   /// Optional provider-round adapter. Leave null in production.
   final AgentExecutionMessageStream? messageStream;
+
+  /// App-scoped internal lifecycle registry. Plugin-supplied commands are not
+  /// dispatched by this adapter.
+  final PluginHookRegistry? hookRegistry;
 
   static const int maxAgentFileBytes = 256 * 1024;
   static const int maxTaskCharacters = 8192;
@@ -226,6 +231,17 @@ final class AgentExecutor {
       );
     }
 
+    await _dispatchLifecycleHook(
+      PluginHookEvent.agentStart,
+      <String, Object?>{
+        'agent_name': parsed.name,
+        'task_characters': safeTask.length,
+        'allowed_tool_count': childSession.executableToolNames.length,
+        'max_turns': resolvedTurns,
+        'timeout_seconds': timeoutSeconds,
+      },
+    );
+
     final requestId = const Uuid().v4();
     var timedOut = false;
     var turns = 0;
@@ -242,6 +258,8 @@ final class AgentExecutor {
       ChatApiService.cancelRequest(requestId);
     });
     final definitions = childSession.providerDefinitions;
+    final executionStartedAt = DateTime.now();
+    var completionStatus = 'failed';
 
     try {
       final sendMessageStream =
@@ -339,36 +357,63 @@ final class AgentExecutor {
           }
         }
       }
-    } on AgentExecutionException {
-      rethrow;
-    } catch (error) {
+
       if (timedOut) {
         throw const AgentExecutionException(
           'agent_timeout',
           'Agent execution exceeded its time budget.',
         );
       }
+      ToolCallCancellation.current?.throwIfCancelled();
+      completionStatus = 'succeeded';
+      return AgentExecutionResult(
+        agentName: parsed.name,
+        text: output.toString().trim(),
+        toolCalls: toolCalls,
+        turns: turns,
+        duration: DateTime.now().difference(startedAt),
+      );
+    } on AgentExecutionException catch (error) {
+      if (timedOut || error.code == 'agent_timeout') {
+        completionStatus = 'timed_out';
+      }
+      rethrow;
+    } catch (error) {
+      if (timedOut) {
+        completionStatus = 'timed_out';
+      } else if (error is StateError && error.message == 'tool_call_cancelled') {
+        completionStatus = 'cancelled';
+      }
       rethrow;
     } finally {
       unregisterCancellation?.call();
       timeout.cancel();
       if (timedOut) ChatApiService.cancelRequest(requestId);
-    }
-
-    if (timedOut) {
-      throw const AgentExecutionException(
-        'agent_timeout',
-        'Agent execution exceeded its time budget.',
+      await _dispatchLifecycleHook(
+        PluginHookEvent.agentComplete,
+        <String, Object?>{
+          'agent_name': parsed.name,
+          'status': completionStatus,
+          'turns': turns,
+          'tool_calls': toolCalls,
+          'duration_ms':
+              DateTime.now().difference(executionStartedAt).inMilliseconds,
+        },
       );
     }
-    ToolCallCancellation.current?.throwIfCancelled();
-    return AgentExecutionResult(
-      agentName: parsed.name,
-      text: output.toString().trim(),
-      toolCalls: toolCalls,
-      turns: turns,
-      duration: DateTime.now().difference(startedAt),
-    );
+  }
+
+  Future<void> _dispatchLifecycleHook(
+    PluginHookEvent event,
+    Map<String, Object?> data,
+  ) async {
+    final registry = hookRegistry;
+    if (registry == null) return;
+    try {
+      await registry.dispatch(PluginHookContext(event: event, data: data));
+    } on Object {
+      // Hook telemetry must never grant permissions or change Agent execution.
+    }
   }
 
   static Future<_VerifiedAgentSource> _readVerifiedAgentFile(

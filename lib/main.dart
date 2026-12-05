@@ -54,6 +54,7 @@ import 'core/services/sandbox/mirror_service.dart';
 import 'core/services/skills/skills_service.dart';
 import 'core/services/extensions/extension_registry_repository.dart';
 import 'core/services/extensions/extension_operation_repository.dart';
+import 'core/services/extensions/plugin_hook_registry.dart';
 import 'core/services/workspace/tool_run_registry.dart';
 import 'core/services/workspace/workspace_runtime.dart';
 import 'core/services/workspace/workspace_runtime_bootstrap.dart';
@@ -762,6 +763,7 @@ class MyApp extends StatelessWidget {
           create: (ctx) =>
               ExtensionOperationRepository(ctx.read<ExtensionEntityStore>()),
         ),
+        Provider<PluginHookRegistry>(create: (_) => PluginHookRegistry()),
         if (WorkspaceChannel.isSupportedPlatform)
           ChangeNotifierProvider(
             lazy: false,

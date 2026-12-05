@@ -46,6 +46,7 @@ import '../../../core/services/extensions/extension_operation_repository.dart';
 import '../../../core/services/extensions/extension_registry_repository.dart';
 import '../../../core/services/extensions/agent_execution_tools.dart';
 import '../../../core/services/agents/agent_executor.dart';
+import '../../../core/services/extensions/plugin_hook_registry.dart';
 import '../../../core/services/extensions/skill_composition_tools.dart';
 import '../../../core/services/packages/package_manager_service.dart';
 import '../../../core/services/packages/package_manager_tools.dart';
@@ -1006,7 +1007,10 @@ class ToolHandlerService {
             }
 
             try {
-              final execution = await const AgentExecutor().execute(
+              final hookRegistry = contextProvider.read<PluginHookRegistry>();
+              final execution = await AgentExecutor(
+                hookRegistry: hookRegistry,
+              ).execute(
                 pluginRoot: pluginRoot,
                 component: component,
                 task: task,

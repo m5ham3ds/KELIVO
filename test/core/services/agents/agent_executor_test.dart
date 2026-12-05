@@ -8,6 +8,7 @@ import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/agents/agent_executor.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
 import 'package:Kelivo/core/services/api/tool_call_cancellation.dart';
+import 'package:Kelivo/core/services/extensions/plugin_hook_registry.dart';
 import 'package:Kelivo/core/services/tools/tool_registry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -113,10 +114,81 @@ void main() {
     },
   );
 
+  test('dispatches sanitized Agent lifecycle events after approval', () async {
+    final lifecycleEvents = <PluginHookContext>[];
+    final registry = _enabledLifecycleHooks(component, lifecycleEvents);
+    final task = 'Review secret task payload';
+    var modelStarted = false;
+    final executor = AgentExecutor(
+      hookRegistry: registry,
+      messageStream: ({
+        required config,
+        required modelId,
+        required messages,
+        required requestId,
+        required stream,
+        required maxTokens,
+        required tools,
+        required onToolCall,
+      }) async* {
+        modelStarted = true;
+        expect(
+          lifecycleEvents.map((event) => event.event).toList(),
+          <PluginHookEvent>[PluginHookEvent.agentStart],
+        );
+        yield const TextDelta(id: 'agent-result', text: 'Review complete.');
+        yield const AssistantRoundEnd();
+      },
+    );
+
+    final result = await executor.execute(
+      pluginRoot: pluginRoot,
+      component: component,
+      task: task,
+      config: _providerConfig(),
+      modelId: 'test-model',
+      parentGateway: _gateway(
+        delegate: (name, arguments, {toolCallId}) async => null,
+      ),
+      authorize: (_) async {
+        expect(lifecycleEvents, isEmpty);
+        return true;
+      },
+    );
+
+    expect(modelStarted, isTrue);
+    expect(result.text, 'Review complete.');
+    expect(
+      lifecycleEvents.map((event) => event.event).toList(),
+      <PluginHookEvent>[
+        PluginHookEvent.agentStart,
+        PluginHookEvent.agentComplete,
+      ],
+    );
+    final start = lifecycleEvents.first.data;
+    expect(start['agent_name'], 'Reviewer');
+    expect(start['task_characters'], task.length);
+    expect(start['allowed_tool_count'], 1);
+    expect(start['max_turns'], 2);
+    expect(start['timeout_seconds'], 60);
+    expect(start.containsKey('task'), isFalse);
+    expect(start.values, isNot(contains(task)));
+
+    final complete = lifecycleEvents.last.data;
+    expect(complete['agent_name'], 'Reviewer');
+    expect(complete['status'], 'succeeded');
+    expect(complete['turns'], 1);
+    expect(complete['tool_calls'], 0);
+    expect(complete.containsKey('task'), isFalse);
+  });
+
   test('denied approval stops before contacting the model or tools', () async {
+    final lifecycleEvents = <PluginHookContext>[];
+    final registry = _enabledLifecycleHooks(component, lifecycleEvents);
     var senderCalled = false;
     var delegateCalled = false;
     final executor = AgentExecutor(
+      hookRegistry: registry,
       messageStream: ({
         required config,
         required modelId,
@@ -158,6 +230,7 @@ void main() {
 
     expect(senderCalled, isFalse);
     expect(delegateCalled, isFalse);
+    expect(lifecycleEvents, isEmpty);
   });
 
   test('rejects a same-size source change before approval or model execution', () async {
@@ -341,7 +414,9 @@ void main() {
   });
 
   test('converts a stalled provider stream into an Agent timeout', () async {
+    final lifecycleEvents = <PluginHookContext>[];
     final executor = AgentExecutor(
+      hookRegistry: _enabledLifecycleHooks(component, lifecycleEvents),
       messageStream: ({
         required config,
         required modelId,
@@ -378,9 +453,18 @@ void main() {
         ),
       ),
     );
+    expect(
+      lifecycleEvents.map((event) => event.event).toList(),
+      <PluginHookEvent>[
+        PluginHookEvent.agentStart,
+        PluginHookEvent.agentComplete,
+      ],
+    );
+    expect(lifecycleEvents.last.data['status'], 'timed_out');
   });
 
   test('observes parent cancellation and unregisters its listener', () async {
+    final lifecycleEvents = <PluginHookContext>[];
     final events = StreamController<StreamChunk>();
     final senderStarted = Completer<void>();
     final cancelled = Completer<void>();
@@ -390,6 +474,7 @@ void main() {
       cancelled: cancelled.future,
     );
     final executor = AgentExecutor(
+      hookRegistry: _enabledLifecycleHooks(component, lifecycleEvents),
       messageStream: ({
         required config,
         required modelId,
@@ -439,7 +524,46 @@ void main() {
     );
     await events.close();
     expect(cancellation.listenerCount, 0);
+    expect(
+      lifecycleEvents.map((event) => event.event).toList(),
+      <PluginHookEvent>[
+        PluginHookEvent.agentStart,
+        PluginHookEvent.agentComplete,
+      ],
+    );
+    expect(lifecycleEvents.last.data['status'], 'cancelled');
   });
+}
+
+PluginHookRegistry _enabledLifecycleHooks(
+  PluginComponentDescriptor component,
+  List<PluginHookContext> events,
+) {
+  final registry = PluginHookRegistry();
+  for (final event in <PluginHookEvent>[
+    PluginHookEvent.agentStart,
+    PluginHookEvent.agentComplete,
+  ]) {
+    final hookId = event == PluginHookEvent.agentStart
+        ? 'agent-start'
+        : 'agent-complete';
+    registry.register(
+      PluginHookRegistration(
+        pluginId: 'trusted-test-adapter',
+        hookId: hookId,
+        sourceDigest: component.digest,
+        event: event,
+        callback: events.add,
+      ),
+    );
+    registry.enable(
+      pluginId: 'trusted-test-adapter',
+      hookId: hookId,
+      approvedSourceDigest: component.digest,
+      userApproved: true,
+    );
+  }
+  return registry;
 }
 
 ProviderConfig _providerConfig() => ProviderConfig(
