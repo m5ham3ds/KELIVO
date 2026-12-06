@@ -97,9 +97,6 @@ final class PluginPromptDescriptor {
     }
     final lines = normalized.split('\n');
     if (lines.isEmpty || !_isFence(lines.first)) {
-      final persistedFrontmatter = Map<String, Object?>.from(values)
-        ..removeWhere((key, _) => ignored.contains(key));
-
       return PluginPromptDescriptor(
         kind: kind,
         name: fallbackName,
@@ -170,6 +167,9 @@ final class PluginPromptDescriptor {
         );
       }
       warnings.addAll(_validateFieldTypes(kind, values));
+
+      final persistedFrontmatter = Map<String, Object?>.from(values)
+        ..removeWhere((key, _) => ignored.contains(key));
 
       var name = fallbackName;
       if (kind == 'agent' && values.containsKey('name')) {
