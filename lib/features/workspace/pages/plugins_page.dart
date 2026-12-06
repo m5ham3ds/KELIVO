@@ -164,6 +164,46 @@ class _PluginsPageState extends State<PluginsPage> {
     }
   }
 
+  Future<void> _togglePlugin(ExtensionRecord plugin) async {
+    final target = plugin.status == ExtensionLifecycleStatus.enabled
+        ? ExtensionLifecycleStatus.disabled
+        : ExtensionLifecycleStatus.enabled;
+    final registry = context.read<ExtensionRegistryRepository>();
+    setState(() => _busy = true);
+    try {
+      await registry.transition(
+        kind: 'plugin',
+        id: plugin.id,
+        to: target,
+      );
+      if (!mounted) return;
+      _reload();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            target == ExtensionLifecycleStatus.enabled
+                ? (_isArabic ? 'تم تفعيل Plugin: ' : 'Plugin enabled: ') +
+                    plugin.name
+                : (_isArabic ? 'تم تعطيل Plugin: ' : 'Plugin disabled: ') +
+                    plugin.name,
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            (_isArabic ? 'تعذر تغيير حالة Plugin: ' : 'Plugin state update failed: ') +
+                error.toString(),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _uninstall(ExtensionRecord plugin) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -293,8 +333,8 @@ class _PluginsPageState extends State<PluginsPage> {
                   Expanded(
                     child: Text(
                       _isArabic
-                          ? 'الفحص والتثبيت يحفظان المكونات كبيانات وصفية فقط. لن يتم تشغيل Commands أو Hooks أو Scripts أو خوادم MCP تلقائياً.'
-                          : 'Inspection and installation store metadata only. Commands, Hooks, Scripts, and MCP servers are never started automatically.',
+                          ? 'التفعيل يحدّث حالة Plugin وفهرس Hook الوصفي فقط. لن تُنفذ Hook handlers أو Commands أو Scripts أو خوادم MCP؛ تشغيلها يحتاج Runtime وموافقات مستقلة.'
+                          : 'Enabling updates the Plugin state and inert Hook catalog only. Hook handlers, Commands, Scripts, and MCP servers remain non-executable until separate Runtime and approval gates exist.',
                     ),
                   ),
                 ],
@@ -382,6 +422,32 @@ class _PluginsPageState extends State<PluginsPage> {
                                         color: Theme.of(context)
                                             .colorScheme
                                             .error,
+                                      ),
+                                    ),
+                                  ),
+                                if (plugin.status ==
+                                        ExtensionLifecycleStatus.installed ||
+                                    plugin.status ==
+                                        ExtensionLifecycleStatus.disabled ||
+                                    plugin.status ==
+                                        ExtensionLifecycleStatus.enabled)
+                                  Align(
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    child: TextButton.icon(
+                                      onPressed: _busy
+                                          ? null
+                                          : () => _togglePlugin(plugin),
+                                      icon: Icon(
+                                        plugin.status ==
+                                                ExtensionLifecycleStatus.enabled
+                                            ? Icons.pause_circle_outline
+                                            : Icons.play_circle_outline,
+                                      ),
+                                      label: Text(
+                                        plugin.status ==
+                                                ExtensionLifecycleStatus.enabled
+                                            ? (_isArabic ? 'تعطيل' : 'Disable')
+                                            : (_isArabic ? 'تفعيل' : 'Enable'),
                                       ),
                                     ),
                                   ),

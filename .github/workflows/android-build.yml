@@ -200,7 +200,7 @@ jobs:
         timeout-minutes: 15
         shell: bash
         run: |
-          bash .github/scripts/capture_step.sh phase14f_plugin_prompt_descriptor_tests "Phase 14F descriptors, Structured Handoff, AgentExecutor, Hook Registry, Hook Manifest and inert manifest event adapter" -- flutter test --no-pub --concurrency=2 test/core/models/plugin_prompt_descriptor_test.dart test/core/models/agent_handoff_test.dart test/core/services/extensions/plugin_manifest_service_test.dart test/core/services/agents/agent_executor_test.dart test/core/services/extensions/plugin_hook_registry_test.dart test/core/models/plugin_hook_manifest_test.dart test/core/services/extensions/plugin_hook_manifest_adapter_test.dart
+          bash .github/scripts/capture_step.sh phase14f_plugin_prompt_descriptor_tests "Phase 14F descriptors, Structured Handoff, AgentExecutor, Hook Registry, Hook Manifest and inert manifest event adapter" -- flutter test --no-pub --concurrency=2 test/core/models/plugin_prompt_descriptor_test.dart test/core/models/agent_handoff_test.dart test/core/services/extensions/plugin_manifest_service_test.dart test/core/services/agents/agent_executor_test.dart test/core/services/extensions/plugin_hook_registry_test.dart test/core/models/plugin_hook_manifest_test.dart test/core/services/extensions/plugin_hook_manifest_adapter_test.dart test/core/services/extensions/plugin_hook_manifest_lifecycle_service_test.dart
 
       - name: Run Phase 14E Tool Registry, Toolsets and Deferred Loading tests
         id: phase14e_tool_registry_tests

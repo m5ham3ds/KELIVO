@@ -55,6 +55,7 @@ import 'core/services/skills/skills_service.dart';
 import 'core/services/extensions/extension_registry_repository.dart';
 import 'core/services/extensions/extension_operation_repository.dart';
 import 'core/services/extensions/plugin_hook_registry.dart';
+import 'core/services/extensions/plugin_hook_manifest_lifecycle_service.dart';
 import 'core/services/workspace/tool_run_registry.dart';
 import 'core/services/workspace/workspace_runtime.dart';
 import 'core/services/workspace/workspace_runtime_bootstrap.dart';
@@ -764,6 +765,18 @@ class MyApp extends StatelessWidget {
               ExtensionOperationRepository(ctx.read<ExtensionEntityStore>()),
         ),
         Provider<PluginHookRegistry>(create: (_) => PluginHookRegistry()),
+        Provider<PluginHookManifestLifecycleService>(
+          lazy: false,
+          create: (ctx) {
+            final service = PluginHookManifestLifecycleService(
+              registry: ctx.read<ExtensionRegistryRepository>(),
+              hookRegistry: ctx.read<PluginHookRegistry>(),
+            );
+            unawaited(service.start().catchError((Object _) {}));
+            return service;
+          },
+          dispose: (_, service) => unawaited(service.dispose()),
+        ),
         if (WorkspaceChannel.isSupportedPlatform)
           ChangeNotifierProvider(
             lazy: false,

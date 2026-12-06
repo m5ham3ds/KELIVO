@@ -1,6 +1,6 @@
 # KELIVO — فهرس المراحل والحالة
 
-هذه الصفحة هي المدخل الحالي لخطة المشروع. الحالة المرجعية الحالية على `main` هي Phase 14F. اجتاز كود Agent/Hook الأساسي CI #266 على الالتزام `7a4d00da53470c05af663b3138ea985706f22b69` بتاريخ 5 ديسمبر 2026؛ وأضيفت بعده تحديثات توثيقية على `5ed0c395`، ثم تنقية Frontmatter واختباراتها في التغيير الجاري التحقق منه. التقرير المرجعي الأحدث: [تقرير CI #266 وحالة 14F](CI-266-VERIFICATION-AND-PHASE-14F-STATUS-2026-12-06-AR.md). 14F ما زالت مفتوحة؛ نجحت اختبارات Agent runtime وHook Registry، وبقي تكامل manifest وPlugin Commands وواجهة التقدم وArtifact Ledger واختبارات Handoff end-to-end.
+هذه الصفحة هي المدخل الحالي لخطة المشروع. الحالة المرجعية على `main` هي Phase 14F. اكتمل CI #274 بنجاح على الالتزام `303435de79f426859aa82239fbb63ee093435fda` بتاريخ 6 ديسمبر 2026، ونجحت بوابة Phase 14F فيه بـ62 اختباراً عبر سبعة ملفات. أضيف بعده ربط Hook Manifest بدورة حياة Plugin واستعادة الفهرس عند بدء التطبيق؛ ينتظر هذا التغيير CI جديداً قبل اعتماده. Phase 14F ما زالت مفتوحة حتى تكتمل بقية بنود Commands وHandoff end-to-end وواجهة التقدم وArtifact Ledger.
 
 ## مشكلة تحديث APK فوق النسخة المثبتة — مانع إصدار حرج
 
@@ -59,6 +59,17 @@
 
 **قرار القبول:** نجاح CI #247 يثبت نجاح البوابات التي شغّلها، لكنه لا يغلق Phase 14F. لا يزال التشغيل المباشر لـ`AgentExecutor.execute` غير مغطى باختبارات runtime مستقلة؛ كما أن Hooks وPlugin Commands وواجهة تقدم Agent وربط Artifact Ledger لم تكتمل. لذلك تبقى 14F نشطة، ولا يبدأ 14G قبل قبولها. تفاصيل المراجعة في [تقرير التحقق وقرار المرحلة](CI-247-VERIFICATION-AND-PHASE-14F-DECISION-2026-12-03-AR.md).
 
+## أحدث تحقق ناجح — CI #274، 6 ديسمبر 2026
+
+[CI #274](https://github.com/m5ham3ds/KELIVO/actions/runs/47591545241) اكتمل بنجاح على `main` عند `303435de79f426859aa82239fbb63ee093435fda`.
+
+- وظيفتا Android ARM64 build وBuild report: نجاح كامل؛ جميع خطواتهما المكتملة ناجحة.
+- بوابة Phase 14F: **62 اختباراً ناجحاً** عبر سبعة ملفات، بما فيها Plugin Hook Manifest adapter.
+- Flutter Analyze، Android JVM/Robolectric، Phase 13P Emulator E2E، وبناء APK ARM64 ورفع Artifact: نجاح.
+- APK artifact: `15964115238`، الحجم 40,797,762 bytes.
+- Build report artifact: `15964086083`؛ والتقرير الخام: `15964130000`.
+- Phase 14F ما زالت مفتوحة. ربط الفهرس الخامل بمراقبة دورة حياة Plugin واستعادته عند بدء التطبيق هو التغيير الجاري، وينتظر CI الخاص به.
+
 ## الحالة الحالية للمراحل
 
 - **Phase 00:** خط الأساس وعقد المصدر محفوظان.
@@ -89,7 +100,7 @@
 - Agent child tools محصورة في الأدوات المسموحة عبر Parent Gateway؛ CI #266 اجتاز اختبارات runtime للـallowlist والميزانيات والمهلة والإلغاء.
 - `AgentHandoffEnvelope` schema v1 موجود، لكن إثبات حفظه وإعادة تحميله end-to-end ما زال مطلوباً.
 - Hook Registry الداخلي و`agentStart`/`agentComplete` dispatch موجودة، و56 اختبار Phase14F اجتازت في #266.
-- Plugin Hook Manifest لا يزال metadata-only؛ لا يوجد adapter لتسجيل Hooks المعلنة أو حفظ موافقاتها. Plugin Commands وHook commands لا تزال غير تنفيذية.
+- Plugin Hook Manifest مرتبط الآن بفهرس خامل؛ يقوم lifecycle coordinator بإعادة البناء من Plugins المفعّلة وإزالة الفهرس عند التعطيل أو الحذف. لا يوجد callback تنفيذي أو حفظ موافقات Hook بعد. Plugin Commands وHook commands لا تزال غير تنفيذية.
 - Agent progress UI وArtifact Ledger integration لم يكتملَا.
 - لا يسمح التنفيذ الحالي بتفويض متداخل؛ لا يبدأ 14G قبل قبول 14F.
 
