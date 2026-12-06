@@ -1,5 +1,31 @@
 # Phase 14F — Agents, Commands, Hooks & Multi-Agent Orchestration
 
+## الحالة المرجعية بعد CI #266 — 6 ديسمبر 2026
+
+**الحالة:** Phase 14F نشطة وغير مقبولة نهائياً. المرجع التنفيذي الحالي هو `main` عند `7a4d00da53470c05af663b3138ea985706f22b69`، وقد اجتاز CI #266 جميع وظائفه. التفاصيل الكاملة في [تقرير CI #266](CI-266-VERIFICATION-AND-PHASE-14F-STATUS-2026-12-06-AR.md).
+
+### ما اكتمل منذ CI #247
+
+- أضيف `PluginHookManifest` لتحليل Hook manifests إلى metadata محدودة وخاملة.
+- أضيف `PluginHookRegistry` للأحداث الداخلية، مع disabled-by-default، وموافقة صريحة ومطابقة source digest، وترتيب حتمي، وحدود زمنية وسياقية، وعزل للفشل، ومنع recursion.
+- رُبط `AgentExecutor` بسجل Hooks المشترك على مستوى التطبيق.
+- يرسل `agentStart` بعد الموافقة اليدوية فقط، ويرسل `agentComplete` عند الإنهاء، مع بيانات وصفية لا تحمل نص المهمة أو محتوى الملفات.
+- اجتازت مجموعة Phase 14F **56 اختباراً** في CI #266 عبر ستة ملفات؛ واجتاز Flutter Analyze وAndroid JVM/Robolectric ومحاكي 13P وبناء APK ARM64.
+- تم إصلاح مسار Maven Central: #264 فشل بسبب HTTP 429 أثناء تنزيل الاعتماديات، و#265 أُلغي قبل مرحلة الاختبارات، ثم نجح #266 بعد توسيع المرآة والتحقق من سياسة التوجيه.
+
+### ما بقي لقبول 14F
+
+1. ربط manifest الخارجي بالـRegistry عبر mapping whitelist للأحداث، مع موافقة محفوظة ومقيدة بهوية Plugin وبصمة المصدر ودورة حياة enable/disable/update/remove. لا تفتح تنفيذ أوامر manifest ضمن هذه الخطوة.
+2. تنفيذ Plugin Commands وHook commands فقط عبر Runtime وpermission gateway الموجودين، مع manifest/approval gates ورفض أي arbitrary shell/process execution.
+3. إثبات Handoff end-to-end: توليد envelope من Agent runtime، حفظه مع ToolCall في المحادثة، إعادة تحميله والتحقق من schema وdigest والحالات.
+4. توصيل Agent progress والجولات والأدوات بواجهة المحادثة دون كشف المهمة أو الملفات أو الأسرار.
+5. ربط Artifact references بمصدر Artifact Ledger فعلي والتحقق من وجود كل مرجع وبصمته.
+6. اختبارات تكامل من ToolHandler تشمل رفض Plugin غير المفعّل/تغيره أثناء approval، وإلغاء/فشل Hook وعدم تجاوز الصلاحيات.
+7. إعادة تشغيل بوابات CI المتخصصة وتحديث قرار القبول بعد التحقق.
+
+**لا يُعاد تنفيذ** AgentExecutor runtime أو Hook Registry unit tests التي اجتازت #266. و14G لم تبدأ ولا تبدأ قبل إغلاق هذه القائمة.
+
+
 **الحالة المرجعية — مراجعة 3 ديسمبر 2026:** Phase 14F **مستمرة وغير مقبولة بعد**. رأس `main` الحالي هو `79ba6507ff7d996e8d09e30c33534896cd439f15`، وآخر تشغيل موثق هو CI #247 بتاريخ 30 نوفمبر 2026 ونتيجته نجاح كامل. اجتازت بوابة Phase 14F فيه 27 حالة، بما فيها 12 اختباراً مستقلاً لعقد Structured Handoff serialization/deserialization. لا تزال اختبارات `AgentExecutor.execute` runtime وHooks وPlugin Commands والتكاملات النهائية مطلوبة قبل الإغلاق.
 
 ## 1. خط الأساس والتغييرات المدمجة على main
@@ -42,7 +68,7 @@
 - يمر الـEnvelope عبر بنية ToolCall القائمة؛ لا توجد قاعدة بيانات موازية ولا تُنسخ bytes للـArtifacts داخل الـEnvelope.
 - عند إلغاء Generation الأب يُلغى طلب Agent الجاري؛ كما يتعامل المنفذ مع timeout ويحرر مؤقتات/مستمعات الإلغاء.
 
-## 5. CI وسجل البناء
+## 5. سجل تاريخي حتى CI #247 — استُبدل المرجع الحالي بتحديث 6 ديسمبر
 
 ### CI #247 — آخر تحقق ناجح
 
@@ -77,7 +103,7 @@
 
 **ملاحظات تشغيلية:** سجل المحاكي يظهر محاولات ADB غير ناجحة أثناء بدء التشغيل، ثم بدأ daemon واستمرت اختبارات Android Emulator حتى نجاح Phase 13P E2E. هذه رسائل استرداد أثناء bootstrap وليست خطوة CI فاشلة. كما أن CI لا يشغّل كامل Flutter root unit/widget suite ولا كل runners التاريخية 13E–13O. ومشكلة Release signing الثابت وتحديث APK فوق نسخة مثبتة ما زالت مانع إصدار مستقلاً.
 
-## 6. ما تبقى لإغلاق 14F
+## 6. الفجوات المسجلة قبل CI #266 (مرجع تاريخي)
 
 1. اختبارات Agent runtime: موافقة مستقلة، رفض Plugin بحالة installed/disabled، تطابق digest، tool allowlist، رفض privilege escalation، تطبيق disallowedTools، حدود الجولات والاستدعاءات والمخرجات، timeout، cancellation، والفشل.
 2. استكمال قبول Handoff في سياق runtime: ربط نواتج AgentExecutor الفعلية بالـEnvelope المحفوظ في ToolCall، والتحقق من round-trip بعد إعادة تحميل المحادثة، وسلامة Artifact references وعدم تسريب الأسرار. اختبارات النموذج المستقلة لهذه البنية اجتازت 12 حالة في CI #247.

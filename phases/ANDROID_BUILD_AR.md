@@ -119,3 +119,25 @@ CI #120 لا يحتوي بعد على Regression tests التي أضيفت في 
 **Phase 14F:** الخطوة المخصصة اختبرت Frontmatter/Plugin inventory فقط (15 اختباراً)، ولم تنفذ AgentExecutor/Handoff runtime مباشرة.
 
 **حدود:** لا يشغّل workflow كامل Flutter root unit/widget suite أو جميع مجموعات Phase 13E–13O التاريخية. Android Emulator لا يثبت Force Stop على هاتف المستخدم ولا عزل PRoot على مستوى Kernel. غياب android/key.properties يعني استخدام debug key في CI Release APK، كما أن مشكلة تحديث APK فوق النسخة المثبتة بسبب اختلاف شهادة التوقيع ما زالت Release Blocker.
+
+
+## أحدث تحقق شامل — CI #266 (5 ديسمبر 2026)
+
+- التشغيل: https://github.com/m5ham3ds/KELIVO/actions/runs/47571647409
+- commit: `7a4d00da53470c05af663b3138ea985706f22b69` على `main`.
+- Android audit/build: 75 خطوة ناجحة؛ Report job: 15 خطوة ناجحة.
+- Flutter Analyze: بلا أخطاء أو تحذيرات Analyzer.
+- Phase 14F: 56 اختباراً ناجحاً تشمل Plugin descriptors وAgent Handoff وPlugin Manifest Service وAgentExecutor runtime وHook Registry وHook Manifest.
+- Android JVM/Robolectric: `BUILD SUCCESSFUL in 3m 32s`.
+- Phase 13P Android Emulator E2E: نجاح.
+- ARM64 Release APK وABI verification وSHA-256 ورفع Artifact: نجاح.
+- APK: `Kelivo-Android-arm64-v8a-1.3.4+84-release.apk`، 41,987,031 bytes.
+- ABI: `arm64-v8a` فقط.
+- SHA-256: `3c7c32800ce58b4fdcee439275b0a52e492da43ab945088625cc7d4cc40a4bbd`.
+- APK Artifact: `15954069380`.
+- Build report Artifact: `15955241095`.
+- [APK ARM64](https://github.com/m5ham3ds/KELIVO/actions/runs/47571647409/artifacts/15954069380) · [Build report](https://github.com/m5ham3ds/KELIVO/actions/runs/47571647409/artifacts/15955241095).
+
+**سبب تشغيل #264 و#265:** #264 تعطل عند Android JVM بسبب HTTP 429 من Maven Central لعدة مجموعات dependency؛ لم تكن الاختبارات assertions فاشلة. #265 أُلغي قبل Android tests بعد بدء تغيير مسار المرآة. #266 أكد أن المرآة تغطي كل مجموعات Maven Central وأن Android JVM/Robolectric ينجح.
+
+**حدود:** الـworkflow لا يشغّل كامل Flutter root unit/widget suite ولا كل runners التاريخية 13E–13O. كما أن Debug signing fallback عند غياب `android/key.properties` ما زال يمنع اعتبار APK تحديثاً فوق نسخة مثبتة حتى إصلاح الشهادة وversionCode واختبار `adb install -r`.

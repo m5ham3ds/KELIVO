@@ -1,4 +1,8 @@
 # KELIVO — الخطة الهندسية الرئيسية v2
+
+
+> **الحالة التنفيذية المرجعية — 6 ديسمبر 2026:** `main` عند `7a4d00da53470c05af663b3138ea985706f22b69`، وCI #266 ناجح بالكامل. Phase 14F ما زالت نشطة: أضيف Agent lifecycle dispatch وسجل Hook داخلي وHook manifest metadata parser، واجتازت 56 اختباراً مخصصاً؛ لم تُقبل المرحلة بعد. المتبقي هو manifest-to-registry مع موافقة/حفظ آمن، Plugin Commands/Hook commands ضمن Runtime محدود، قبول Handoff بعد إعادة تحميل المحادثة، Agent progress UI، وArtifact Ledger integration. راجع [تقرير التحقق #266](CI-266-VERIFICATION-AND-PHASE-14F-STATUS-2026-12-06-AR.md) للحالة والأدلة. هذا التحديث يتقدم على لقطات 30 نوفمبر و#247 التاريخية أدناه. لا تبدأ 14G قبل قبول 14F.
+
 ## منصة وكيل إنتاج فيديو مفتوحة وقابلة للتركيب من خلال المحادثة فقط
 
 **الحالة المرجعية — 30 نوفمبر 2026 بعد CI #241:** Phase 14A–14E مقبولة، وPhase 14F نشطة. رأس main هو 98d47639f6300ce84ddf8271023c311350734922. اجتاز CI #241 وظيفتيه: 43/43 خطوة Android audit/build و9/9 خطوات تقرير. شمل Flutter Analyze، و15 اختباراً مخصصاً لPlugin Agent/Command Frontmatter وPlugin inventory، وAndroid JVM/Robolectric، وPhase 13P Emulator، وبناء ARM64 APK. APK: 41,976,379 bytes؛ SHA-256 267724cdc8e15fbadd8b03fc1324f70f6c808b94841d4e401abbd60f1c899c0e؛ Artifact ID 15314044514. AgentExecutor وplugin_agent_list وplugin_agent_execute وAgentHandoffEnvelope وربط الإلغاء وenabled-only Plugin gate أصبحت موجودة على main. لم يختبر CI #241 Agent runtime مباشرة؛ لذلك 14F غير مقبولة، ولا يبدأ 14G قبل إغلاقها.

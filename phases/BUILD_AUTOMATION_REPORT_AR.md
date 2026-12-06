@@ -14,7 +14,7 @@
 6. Environment install lifecycle regressions.
 7. Phase 14A progressive Skill discovery.
 8. Phase 14B Plugin manifest/component registry.
-9. Phase 14F: Plugin Agent/Command Frontmatter parser وPlugin inventory؛ اختبار plugin_prompt_descriptor_test.dart مع plugin_manifest_service_test.dart.
+9. Phase 14F: Plugin Agent/Command descriptors وStructured Handoff وPlugin inventory وAgentExecutor runtime وHook Registry وHook Manifest؛ ستة ملفات اختبار متخصصة.
 10. Phase 14E Tool Registry/Toolsets/deferred-loading وToolHandler/Provider compatibility regressions.
 11. Gemini schema وProvider OAuth، وPhase 14C.4 pinned Remote Skills.
 12. Skill-owned MCP lifecycle وPhase 14D real Linux STDIO child-process tests.
@@ -30,28 +30,30 @@
 
 - كامل root Flutter unit/widget suite.
 - كل runners التاريخية المركزة لـPhase 13E–13O.
-- AgentExecutor/Handoff runtime tests المتخصصة؛ Phase 14F الحالية تختبر Parser/Plugin inventory فقط.
+- كامل Flutter root unit/widget suite، وجميع runners التاريخية 13E–13O.
+- Force Stop على هاتف المستخدم أو إثبات عزل PRoot على مستوى Kernel.
 - Force Stop على هاتف المستخدم أو تحقق دورة حياة الجهاز الفعلي.
 
 أعداد التحذيرات/الأخطاء التي تعتمد على Regex هي matches نصية وليست عدد بوابات فاشلة؛ المرجع هو conclusion لكل GitHub Actions step مع قراءة السجل الأصلي.
 
-## آخر تشغيل ناجح — CI #241
+## أحدث تشغيل ناجح — CI #266
 
-[CI #241](https://github.com/m5ham3ds/KELIVO/actions/runs/46270882088) على main commit 98d47639f6300ce84ddf8271023c311350734922 اكتمل بنجاح.
+[CI #266](https://github.com/m5ham3ds/KELIVO/actions/runs/47571647409) على `main` commit `7a4d00da53470c05af663b3138ea985706f22b69` اكتمل بنجاح.
 
-- Android audit/build: 43/43 خطوة ناجحة.
-- Report job: 9/9 خطوات ناجحة.
-- Flutter Analyze، Environment lifecycle، 14A، 14B، 14F parser، 14E، Gemini/OAuth، 14C.4، 13Q/14D real STDIO، الحزم المحلية: نجاح.
-- Android JVM/Robolectric: نجاح.
+- Android audit/build: 75/75 خطوة ناجحة.
+- Report job: 15/15 خطوة ناجحة.
+- Flutter Analyze بلا أخطاء أو تحذيرات Analyzer.
+- Phase 14F: 56 اختباراً عبر ستة ملفات، بما فيها AgentExecutor runtime وHook Registry وHook Manifest.
+- Environment lifecycle و14A و14B و14E وGemini/OAuth و14C.4 و13Q/14D real STDIO والحزم المحلية: نجاح.
+- Android JVM/Robolectric: `BUILD SUCCESSFUL in 3m 32s`.
 - Phase 13P Android Emulator E2E: نجاح.
-- Android ARM64 build وABI verification وSHA-256 ورفع Artifact: نجاح.
-- Markdown report وraw diagnostics: نجاح.
+- ARM64 APK وABI verification وSHA-256 ورفع Artifact وتوليد تقرير Markdown: نجاح.
 
-**APK:** 41,976,379 bytes؛ arm64-v8a فقط؛ SHA-256 267724cdc8e15fbadd8b03fc1324f70f6c808b94841d4e401abbd60f1c899c0e.
-- APK Artifact ID: 15314044514.
-- Build report Artifact ID: 15315101339.
-- Raw diagnostics Artifact ID: 15314886782.
+**APK:** 41,987,031 bytes؛ arm64-v8a فقط؛ SHA-256 `3c7c32800ce58b4fdcee439275b0a52e492da43ab945088625cc7d4cc40a4bbd`.
+- APK Artifact ID: 15954069380.
+- Build report Artifact ID: 15955241095.
+- [APK](https://github.com/m5ham3ds/KELIVO/actions/runs/47571647409/artifacts/15954069380) · [Build report](https://github.com/m5ham3ds/KELIVO/actions/runs/47571647409/artifacts/15955241095).
 
-**حالة Phase 14:** 14A–14D و14E مقبولة. 14F مستمرة؛ 15 اختباراً لطبقة Parser/Plugin inventory نجحت في #241، لكن لم يجر اختبار Agent runtime متخصص. لا تبدأ 14G قبل قبول 14F.
+**حالة Phase 14F:** Hooks registry وAgent lifecycle dispatch صارا موجودين واختُبرا؛ لكن Hook manifest-to-registry adapter وPlugin Commands وAgent progress UI وArtifact Ledger وHandoff reload acceptance ما زالت مفتوحة. لا تبدأ 14G قبل قبول 14F.
 
-**قيد التوقيع:** Release APK يستخدم debug signing fallback عند غياب android/key.properties. مشكلة التحديث فوق نسخة مثبّتة بسبب اختلاف شهادة التوقيع ما زالت مفتوحة في ANDROID-APK-IN-PLACE-UPDATE-FAILURE-REPORT-AR.md.
+**قيد التوقيع:** Release APK يستخدم debug signing fallback عند غياب `android/key.properties`; مشكلة التحديث فوق نسخة مثبّتة بسبب اختلاف شهادة التوقيع ما زالت Release Blocker.
