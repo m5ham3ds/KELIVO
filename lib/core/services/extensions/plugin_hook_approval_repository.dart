@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+
 import 'package:Kelivo/core/database/extension_entity_store.dart';
 import 'plugin_hook_registry.dart';
 
@@ -22,8 +26,9 @@ final class PluginHookApproval {
   final String componentDigest;
   final DateTime approvedAtUtc;
 
-  String get storageId => pluginId + '--' + hookId;
-  String get bindingKey => pluginId + ':' + hookId;
+  String get storageId => _approvalStorageId(pluginId, hookId);
+  String get legacyStorageId => _legacyApprovalStorageId(pluginId, hookId);
+  String get bindingKey => '$pluginId:$hookId';
 
   bool matches(PluginHookManifestBinding binding) =>
       pluginId == binding.pluginId &&
@@ -32,10 +37,11 @@ final class PluginHookApproval {
       pluginSourceDigest == binding.pluginSourceDigest &&
       componentDigest == binding.componentDigest;
 
+  bool isStoredAt(String id) => id == storageId || id == legacyStorageId;
+
   void validate() {
-    if (!RegExp(r'^[a-z0-9][a-z0-9._-]{0,127}$').hasMatch(pluginId) ||
-        !RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$').hasMatch(hookId) ||
-        !RegExp(r'^[A-Za-z][A-Za-z0-9]{0,63}$').hasMatch(manifestEventName) ||
+    _validateApprovalIdentity(pluginId, hookId);
+    if (!RegExp(r'^[A-Za-z][A-Za-z0-9]{0,63}$').hasMatch(manifestEventName) ||
         !RegExp(r'^sha256:[0-9a-f]{64}$').hasMatch(pluginSourceDigest) ||
         !RegExp(r'^sha256:[0-9a-f]{64}$').hasMatch(componentDigest)) {
       throw const FormatException('plugin_hook_approval_invalid');
@@ -86,7 +92,8 @@ final class PluginHookApproval {
 }
 
 /// Stores per-event consent in extension_entity_rows. No schema migration is
-/// needed, and no executable manifest payload is persisted.
+/// needed. Hashed keys prevent delimiter collisions; legacy IDs remain
+/// readable while upgrading from the first consent release.
 final class PluginHookApprovalRepository {
   PluginHookApprovalRepository(this._store);
 
@@ -98,13 +105,17 @@ final class PluginHookApprovalRepository {
     PluginHookManifestBinding binding,
   ) async {
     binding.validate();
-    final row = await _store.get(
+    var row = await _store.get(
       storageKind,
       _storageId(binding.pluginId, binding.hookId),
     );
+    row ??= await _store.get(
+      storageKind,
+      _legacyApprovalStorageId(binding.pluginId, binding.hookId),
+    );
     if (row == null) return null;
     final approval = PluginHookApproval.fromJson(row.payload);
-    if (approval.storageId != row.id) {
+    if (!approval.isStoredAt(row.id)) {
       throw const FormatException('plugin_hook_approval_identity');
     }
     return approval;
@@ -131,6 +142,7 @@ final class PluginHookApprovalRepository {
       Map<String, dynamic>.from(approval.toJson()),
       ownerId: binding.pluginId,
     );
+    await _store.delete(storageKind, approval.legacyStorageId);
   }
 
   Future<void> revoke({
@@ -138,6 +150,7 @@ final class PluginHookApprovalRepository {
     required String hookId,
   }) async {
     await _store.delete(storageKind, _storageId(pluginId, hookId));
+    await _store.delete(storageKind, _legacyApprovalStorageId(pluginId, hookId));
   }
 
   Future<List<PluginHookApproval>> listForPlugin(String pluginId) async {
@@ -148,7 +161,7 @@ final class PluginHookApprovalRepository {
     final result = <PluginHookApproval>[];
     for (final row in rows) {
       final approval = PluginHookApproval.fromJson(row.payload);
-      if (approval.storageId != row.id) {
+      if (!approval.isStoredAt(row.id)) {
         throw const FormatException('plugin_hook_approval_identity');
       }
       if (approval.pluginId == pluginId) result.add(approval);
@@ -163,8 +176,7 @@ final class PluginHookApprovalRepository {
     }
     final rows = await _store.listByKind(storageKind);
     for (final row in rows) {
-      if (row.id.startsWith(pluginId + '--') ||
-          row.payload['plugin_id'] == pluginId) {
+      if (row.ownerId == pluginId || row.payload['plugin_id'] == pluginId) {
         await _store.delete(storageKind, row.id);
       }
     }
@@ -175,7 +187,7 @@ final class PluginHookApprovalRepository {
       final approvals = <PluginHookApproval>[];
       for (final row in rows) {
         final approval = PluginHookApproval.fromJson(row.payload);
-        if (approval.storageId != row.id) {
+        if (!approval.isStoredAt(row.id)) {
           throw const FormatException('plugin_hook_approval_identity');
         }
         approvals.add(approval);
@@ -191,11 +203,24 @@ final class PluginHookApprovalRepository {
   static bool _validPluginId(String value) =>
       RegExp(r'^[a-z0-9][a-z0-9._-]{0,127}$').hasMatch(value);
 
-  static String _storageId(String pluginId, String hookId) {
-    if (!_validPluginId(pluginId) ||
-        !RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$').hasMatch(hookId)) {
-      throw const FormatException('plugin_hook_approval_identity');
-    }
-    return pluginId + '--' + hookId;
+  static String _storageId(String pluginId, String hookId) =>
+      _approvalStorageId(pluginId, hookId);
+}
+
+void _validateApprovalIdentity(String pluginId, String hookId) {
+  if (!RegExp(r'^[a-z0-9][a-z0-9._-]{0,127}$').hasMatch(pluginId) ||
+      !RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$').hasMatch(hookId)) {
+    throw const FormatException('plugin_hook_approval_identity');
   }
+}
+
+String _approvalStorageId(String pluginId, String hookId) {
+  _validateApprovalIdentity(pluginId, hookId);
+  final digest = sha256.convert(utf8.encode('$pluginId\u0000$hookId'));
+  return 'hook-approval-$digest';
+}
+
+String _legacyApprovalStorageId(String pluginId, String hookId) {
+  _validateApprovalIdentity(pluginId, hookId);
+  return '$pluginId--$hookId';
 }

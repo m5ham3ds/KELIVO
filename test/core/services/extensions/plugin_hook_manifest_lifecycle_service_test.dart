@@ -176,6 +176,26 @@ void main() {
     await lifecycle.dispose();
   });
 
+
+  test('removes orphaned approvals on startup after interrupted uninstall', () async {
+    await approvals.approve(_bindingFor());
+
+    final hooks = PluginHookRegistry();
+    final lifecycle = PluginHookManifestLifecycleService(
+      registry: registry,
+      hookRegistry: hooks,
+      approvals: approvals,
+    );
+
+    await lifecycle.start();
+    await lifecycle.waitForIdle;
+
+    expect(hooks.manifestBindingCount, 0);
+    expect(await approvals.listForPlugin('demo-plugin'), isEmpty);
+
+    await lifecycle.dispose();
+  });
+
   test('source updates invalidate old consent until the changed digests are approved', () async {
     await registry.upsert(_plugin());
     await approvals.approve(_bindingFor());

@@ -222,11 +222,52 @@ class _PluginsPageState extends State<PluginsPage> {
     }
   }
 
+  Future<bool> _isCurrentEnabledHookBinding(
+    PluginHookManifestBinding binding,
+  ) async {
+    final registry = context.read<ExtensionRegistryRepository>();
+    final plugin = await registry.get('plugin', binding.pluginId);
+    if (plugin == null ||
+        plugin.status != ExtensionLifecycleStatus.enabled ||
+        plugin.digest != binding.pluginSourceDigest) {
+      return false;
+    }
+    try {
+      final currentBindings = PluginHookManifestAdapter.adapt(
+        pluginId: plugin.id,
+        pluginSourceDigest: plugin.digest ?? '',
+        components: await registry.componentsForPlugin(plugin.id),
+      ).bindings;
+      return currentBindings.any(
+        (current) =>
+            current.key == binding.key &&
+            current.manifestEventName == binding.manifestEventName &&
+            current.pluginSourceDigest == binding.pluginSourceDigest &&
+            current.componentDigest == binding.componentDigest,
+      );
+    } on Object {
+      return false;
+    }
+  }
+
   Future<void> _setHookApproval(
     PluginHookManifestBinding binding,
     bool approved,
   ) async {
     if (approved) {
+      if (!await _isCurrentEnabledHookBinding(binding)) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _isArabic
+                  ? 'تغير Plugin أو ملف Hook؛ حدّث القائمة ثم راجع الحدث مجدداً.'
+                  : 'The Plugin or Hook file changed. Refresh the list and review this event again.',
+            ),
+          ),
+        );
+        return;
+      }
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
@@ -251,6 +292,19 @@ class _PluginsPageState extends State<PluginsPage> {
         ),
       );
       if (confirmed != true || !mounted) return;
+      if (!await _isCurrentEnabledHookBinding(binding)) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _isArabic
+                  ? 'تغير Plugin أثناء طلب الموافقة؛ لم تُحفظ الموافقة.'
+                  : 'The Plugin changed while approval was open; consent was not saved.',
+            ),
+          ),
+        );
+        return;
+      }
     }
 
     setState(() => _busy = true);
@@ -558,7 +612,10 @@ class _PluginsPageState extends State<PluginsPage> {
                                                     isThreeLine: true,
                                                     trailing: TextButton.icon(
                                                       onPressed: _busy ||
-                                                              approvalSnapshot.hasError
+                                                              approvalSnapshot.hasError ||
+                                                              (!approved &&
+                                                                  plugin.status !=
+                                                                      ExtensionLifecycleStatus.enabled)
                                                           ? null
                                                           : () => _setHookApproval(
                                                               binding,

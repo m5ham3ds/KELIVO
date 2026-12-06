@@ -60,6 +60,10 @@ final class PluginHookManifestLifecycleService {
   }
 
   void _handleStreamError() {
+    // Do not combine a later fresh emission with a stale snapshot from a
+    // stream that failed. Both persisted views must be fresh before rehydration.
+    _pluginSnapshot = null;
+    _approvalSnapshot = null;
     _clearKnownBindings();
     if (!_ready.isCompleted) _ready.complete();
   }
@@ -86,7 +90,14 @@ final class PluginHookManifestLifecycleService {
       for (final plugin in plugins) plugin.id: plugin,
     };
     final currentIds = byId.keys.toSet();
-    final affectedIds = <String>{..._knownPluginIds, ...currentIds};
+    final approvalPluginIds = approvals
+        .map((approval) => approval.pluginId)
+        .toSet();
+    final affectedIds = <String>{
+      ..._knownPluginIds,
+      ...currentIds,
+      ...approvalPluginIds,
+    };
     final approvalsByKey = <String, PluginHookApproval>{
       for (final approval in approvals) approval.bindingKey: approval,
     };

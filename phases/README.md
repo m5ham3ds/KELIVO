@@ -81,6 +81,17 @@
 - Build report Artifact: `15964223121`؛ والتقرير الخام: `15964506824`.
 - Phase 14F لا تزال مفتوحة؛ مخزن الموافقات الدائمة لكل Hook حدث وربطها ببصمتي المصدر هما التغيير الجاري، ولا ينفذ handlers بعد.
 
+## أحدث تحقق ناجح — CI #276، 6 ديسمبر 2026
+
+[CI #276](https://github.com/m5ham3ds/KELIVO/actions/runs/47599089383) اكتمل بنجاح على `main` عند `c6749d91a234af093e8854e0f71a6e9bb32f2c95`.
+
+- وظيفة Android ARM64 build ووظيفة إنشاء تقرير Markdown: نجاح كامل، دون خطوات فاشلة.
+- بوابة Phase 14F: اجتازت اختبارات مخزن موافقات Hook الدائمة وربطها ببصمتي Plugin package وHook component.
+- Flutter Analyze وAndroid JVM/Robolectric وPhase 13P Emulator E2E: نجاح.
+- APK Artifact: `15966887489`، الحجم الفعلي 42,021,951 bytes، وSHA-256: `192c3b900e8ea97a2aa1b72afcb19a8feb14a5afcf49fb07f16c6c3403d07344`.
+- Build report Artifact: `15967291493`، وraw report: `15967066754`.
+- Phase 14F ما زالت مفتوحة. يجري تقوية مفاتيح تخزين الموافقات، وإزالة الموافقات اليتيمة، والتحقق من الحالة والبصمات عند لحظة موافقة المستخدم.
+
 ## الحالة الحالية للمراحل
 
 - **Phase 00:** خط الأساس وعقد المصدر محفوظان.
@@ -111,7 +122,7 @@
 - Agent child tools محصورة في الأدوات المسموحة عبر Parent Gateway؛ CI #266 اجتاز اختبارات runtime للـallowlist والميزانيات والمهلة والإلغاء.
 - `AgentHandoffEnvelope` schema v1 موجود، لكن إثبات حفظه وإعادة تحميله end-to-end ما زال مطلوباً.
 - Hook Registry الداخلي و`agentStart`/`agentComplete` dispatch موجودة، و56 اختبار Phase14F اجتازت في #266.
-- Plugin Hook Manifest مرتبط بفهرس خامل ومخزن موافقات دائمة مرتبطة ببصمتي المصدر؛ يعاد بناؤه عند بدء التطبيق ولدى Plugin enabled فقط. الموافقات لا تفعّل callbacks، ولا تزال Plugin Commands وHook commands غير تنفيذية.
+- Plugin Hook Manifest مرتبط بفهرس خامل ومخزن موافقات دائمة مرتبطة ببصمتي المصدر؛ اجتاز ذلك CI #276. يجري تعزيز تنظيف الموافقات اليتيمة وحماية مفاتيحها والتحقق الحي قبل الموافقة. الموافقات لا تفعّل callbacks، ولا تزال Plugin Commands وHook commands غير تنفيذية.
 - Agent progress UI وArtifact Ledger integration لم يكتملَا.
 - لا يسمح التنفيذ الحالي بتفويض متداخل؛ لا يبدأ 14G قبل قبول 14F.
 

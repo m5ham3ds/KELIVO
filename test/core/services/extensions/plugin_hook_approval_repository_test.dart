@@ -15,10 +15,11 @@ PluginHookManifestBinding _binding({
   String pluginId = 'demo-plugin',
   String pluginDigest = _pluginDigest,
   String componentDigest = _componentDigest,
+  String hookId = 'manifest-sessionstart-0123456789abcdef01234567',
 }) =>
     PluginHookManifestBinding(
       pluginId: pluginId,
-      hookId: 'manifest-sessionstart-0123456789abcdef01234567',
+      hookId: hookId,
       manifestEventName: 'SessionStart',
       pluginSourceDigest: pluginDigest,
       componentDigest: componentDigest,
@@ -71,6 +72,61 @@ void main() {
 
     expect(await approvals.isApproved(first), isFalse);
     expect(await approvals.isApproved(second), isTrue);
+  });
+
+
+  test('hashed storage identities cannot collide on delimiter boundaries', () async {
+    final first = _binding(pluginId: 'repo--one', hookId: 'two');
+    final second = _binding(pluginId: 'repo', hookId: 'one--two');
+
+    await approvals.approve(first);
+    await approvals.approve(second);
+
+    expect(
+      first.pluginId + '--' + first.hookId,
+      second.pluginId + '--' + second.hookId,
+    );
+    expect(first.key, isNot(second.key));
+    expect(await approvals.isApproved(first), isTrue);
+    expect(await approvals.isApproved(second), isTrue);
+    expect(await approvals.listForPlugin('repo--one'), hasLength(1));
+    expect(await approvals.listForPlugin('repo'), hasLength(1));
+  });
+
+  test('reads and migrates the legacy delimiter-based approval key', () async {
+    final binding = _binding();
+    final approval = PluginHookApproval(
+      pluginId: binding.pluginId,
+      hookId: binding.hookId,
+      manifestEventName: binding.manifestEventName,
+      pluginSourceDigest: binding.pluginSourceDigest,
+      componentDigest: binding.componentDigest,
+      approvedAtUtc: DateTime.utc(2026, 12, 6),
+    );
+    final store = ExtensionEntityStore(harness.database);
+    await store.upsert(
+      PluginHookApprovalRepository.storageKind,
+      approval.legacyStorageId,
+      Map<String, dynamic>.from(approval.toJson()),
+      ownerId: binding.pluginId,
+    );
+
+    expect(await approvals.isApproved(binding), isTrue);
+    await approvals.approve(binding);
+    expect(
+      await store.get(
+        PluginHookApprovalRepository.storageKind,
+        approval.legacyStorageId,
+      ),
+      isNull,
+    );
+    expect(
+      await store.get(
+        PluginHookApprovalRepository.storageKind,
+        approval.storageId,
+      ),
+      isNotNull,
+    );
   });
 
   test('removes every saved approval owned by an uninstalled Plugin', () async {
