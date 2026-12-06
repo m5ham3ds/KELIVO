@@ -1,6 +1,6 @@
 # KELIVO — فهرس المراحل والحالة
 
-هذه الصفحة هي المدخل الحالي لخطة المشروع. الحالة المرجعية على `main` هي Phase 14F. اكتمل CI #274 بنجاح على الالتزام `303435de79f426859aa82239fbb63ee093435fda` بتاريخ 6 ديسمبر 2026، ونجحت بوابة Phase 14F فيه بـ62 اختباراً عبر سبعة ملفات. أضيف بعده ربط Hook Manifest بدورة حياة Plugin واستعادة الفهرس عند بدء التطبيق؛ ينتظر هذا التغيير CI جديداً قبل اعتماده. Phase 14F ما زالت مفتوحة حتى تكتمل بقية بنود Commands وHandoff end-to-end وواجهة التقدم وArtifact Ledger.
+هذه الصفحة هي المدخل الحالي لخطة المشروع. الحالة المرجعية على `main` هي Phase 14F. اكتمل CI #275 بنجاح على الالتزام `01666d6a0b49afe4aad6ad6372b6f7d9881e3b5c` بتاريخ 6 ديسمبر 2026، ونجحت بوابة Phase 14F فيه بـ65 اختباراً عبر ثمانية ملفات. الخطوة التالية تحفظ موافقات Hook لكل حدث مع ربطها ببصمتي المصدر وتبقي التنفيذ معطلاً حتى اكتمال Runtime الآمن. Phase 14F ما زالت مفتوحة حتى تكتمل Commands وHandoff end-to-end وواجهة التقدم وArtifact Ledger وتكامل الصلاحيات.
 
 ## مشكلة تحديث APK فوق النسخة المثبتة — مانع إصدار حرج
 
@@ -70,6 +70,17 @@
 - Build report artifact: `15964086083`؛ والتقرير الخام: `15964130000`.
 - Phase 14F ما زالت مفتوحة. ربط الفهرس الخامل بمراقبة دورة حياة Plugin واستعادته عند بدء التطبيق هو التغيير الجاري، وينتظر CI الخاص به.
 
+## أحدث تحقق ناجح — CI #275، 6 ديسمبر 2026
+
+[CI #275](https://github.com/m5ham3ds/KELIVO/actions/runs/47593723773) اكتمل بنجاح على `main` عند `01666d6a0b49afe4aad6ad6372b6f7d9881e3b5c`.
+
+- جميع خطوات وظيفة Android ARM64 build (75 خطوة) ووظيفة إنشاء التقرير (15 خطوة): نجاح.
+- بوابة Phase 14F: **65 اختباراً ناجحاً عبر ثمانية ملفات**، بما فيها استعادة Hook catalog ومزامنة Plugin lifecycle.
+- Flutter Analyze، Android JVM/Robolectric، Phase 13P Emulator E2E، وبناء APK ARM64 ورفع Artifact: نجاح.
+- APK Artifact: `15964501791`، الحجم 40,817,938 bytes، وSHA-256: `3c92b56eb05d175a08ef8a87b8d6df4c5480ad3e5ab707a29e3c4691cfac6b29`.
+- Build report Artifact: `15964223121`؛ والتقرير الخام: `15964506824`.
+- Phase 14F لا تزال مفتوحة؛ مخزن الموافقات الدائمة لكل Hook حدث وربطها ببصمتي المصدر هما التغيير الجاري، ولا ينفذ handlers بعد.
+
 ## الحالة الحالية للمراحل
 
 - **Phase 00:** خط الأساس وعقد المصدر محفوظان.
@@ -100,7 +111,7 @@
 - Agent child tools محصورة في الأدوات المسموحة عبر Parent Gateway؛ CI #266 اجتاز اختبارات runtime للـallowlist والميزانيات والمهلة والإلغاء.
 - `AgentHandoffEnvelope` schema v1 موجود، لكن إثبات حفظه وإعادة تحميله end-to-end ما زال مطلوباً.
 - Hook Registry الداخلي و`agentStart`/`agentComplete` dispatch موجودة، و56 اختبار Phase14F اجتازت في #266.
-- Plugin Hook Manifest مرتبط الآن بفهرس خامل؛ يقوم lifecycle coordinator بإعادة البناء من Plugins المفعّلة وإزالة الفهرس عند التعطيل أو الحذف. لا يوجد callback تنفيذي أو حفظ موافقات Hook بعد. Plugin Commands وHook commands لا تزال غير تنفيذية.
+- Plugin Hook Manifest مرتبط بفهرس خامل ومخزن موافقات دائمة مرتبطة ببصمتي المصدر؛ يعاد بناؤه عند بدء التطبيق ولدى Plugin enabled فقط. الموافقات لا تفعّل callbacks، ولا تزال Plugin Commands وHook commands غير تنفيذية.
 - Agent progress UI وArtifact Ledger integration لم يكتملَا.
 - لا يسمح التنفيذ الحالي بتفويض متداخل؛ لا يبدأ 14G قبل قبول 14F.
 

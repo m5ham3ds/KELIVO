@@ -32,6 +32,7 @@ class ExtensionEntityStore {
   static const String kindExtensionRegistry = 'extension_registry';
   static const String kindExtensionOperation = 'extension_operation';
   static const String kindSkillExecutionLedger = 'skill_execution_ledger';
+  static const String kindPluginHookApproval = 'plugin_hook_approval';
 
   final AppDatabase _db;
 

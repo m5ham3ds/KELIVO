@@ -1,8 +1,8 @@
 # Phase 14F — Agents, Commands, Hooks & Multi-Agent Orchestration
 
-## الحالة المرجعية بعد CI #274 — 6 ديسمبر 2026
+## الحالة المرجعية بعد CI #275 — 6 ديسمبر 2026
 
-**الحالة:** Phase 14F نشطة وغير مقبولة نهائياً. رأس `main` الذي اجتاز CI #274 هو `303435de79f426859aa82239fbb63ee093435fda`. اجتازت بوابة Phase 14F **62 اختباراً عبر سبعة ملفات**، كما نجح تحليل Flutter واختبارات Android JVM/Robolectric ومحاكي 13P وبناء APK ARM64 ورفع التقرير. انظر سجل [CI #274](https://github.com/m5ham3ds/KELIVO/actions/runs/47591545241).
+**الحالة:** Phase 14F نشطة وغير مقبولة نهائياً. رأس `main` الذي اجتاز CI #275 هو `01666d6a0b49afe4aad6ad6372b6f7d9881e3b5c`. اجتازت بوابة Phase 14F **65 اختباراً عبر ثمانية ملفات**، كما نجح تحليل Flutter واختبارات Android JVM/Robolectric ومحاكي 13P وبناء APK ARM64 ورفع التقرير. انظر سجل [CI #275](https://github.com/m5ham3ds/KELIVO/actions/runs/47593723773).
 
 ### تدقيق إضافي لبيانات Frontmatter — إصلاح أمني قيد التحقق
 
@@ -29,17 +29,18 @@
 - **قيد أمني مقصود:** الفهرس ليس Hook callback. لا يدخل في dispatch ولا يمكن تفعيله عبر `enable` قبل تسجيل callback موثوق منفصل. لذلك لم تُفتح أوامر `command/http/mcp_tool/prompt/agent` بعد، ولم تُنشأ موافقات دائمة بعد.
 - أضيفت ستة اختبارات محوّلة تغطي allowlist، والأحداث المجهولة، ورفض metadata غير الصالحة، وتحديث digest، وتعطيل Plugin، وعدم قابلية الفهرس للتنفيذ. سيُحسم قبولها في CI التالي.
 
-### مزامنة Hook Manifest مع دورة حياة Plugin — التغيير التالي
+### مزامنة Hook Manifest مع دورة حياة Plugin — اجتازت CI #275
 
-- أضيف `PluginHookManifestLifecycleService` لمراقبة `ExtensionRegistryRepository.watch(kind: 'plugin')`.
-- يعيد الخدمة بناء الفهرس الخامل من Plugins ذات الحالة `enabled` عند بدء التطبيق، وتزيل bindings عند الانتقال إلى `disabled` أو عند حذف Plugin.
-- تحديث بصمة الحزمة أو ملف Hook يستبدل bindings تلقائياً بالقيم الجديدة.
-- صفحة Plugins تعرض تحكماً في تفعيل/تعطيل حالة الحزمة المحفوظة. التفعيل لا يشغّل Hooks أو Commands أو Scripts أو MCP.
-- أضيفت اختبارات لاستعادة الفهرس عند التشغيل، والتحولات، والإزالة، وتحديث البصمتين. لا تعتمد هذه الإضافة قبل نجاح CI الذي يشغّلها.
+- يراقب `PluginHookManifestLifecycleService` سجل Plugins ومخزن الموافقات، ويعيد بناء الفهرس الخامل عند بدء التطبيق.
+- أضيف سجل دائم منفصل لموافقة المستخدم على كل حدث، مربوط بهوية Plugin وHook واسم الحدث وبصمتي Plugin package وملف Hook.
+- لا تُستعاد إلا الموافقات التي تطابق البصمتين الحاليتين حرفياً؛ تغيير المصدر يسحب الموافقات القديمة تلقائياً، وحذف Plugin يزيل جميع موافقاته.
+- تعطيل Plugin يخفي أحداثه من الفهرس مع الاحتفاظ بموافقاته المطابقة؛ إعادة التفعيل تستعيد الفهرس وفق الموافقات القائمة.
+- صفحة Plugins تعرض الأحداث المدعومة وتسمح بالموافقة أو السحب بعد تأكيد المستخدم. الموافقة لا تشغّل handler ولا تفعّل callback.
+- اجتازت اختبارات إعادة التحميل والتفعيل والتعطيل والإزالة وتغيير البصمات ومخزن الموافقات. لا يزال الفهرس inert ولا يحتوي callbacks.
 
 ### ما بقي لقبول 14F
 
-1. ربط manifest الخارجي بالـRegistry عبر mapping whitelist للأحداث، مع موافقة محفوظة ومقيدة بهوية Plugin وبصمة المصدر ودورة حياة enable/disable/update/remove. لا تفتح تنفيذ أوامر manifest ضمن هذه الخطوة.
+1. توصيل الموافقات المقيدة بالبصمات مع Runtime التنفيذي عند بنائه؛ الفهرس والموافقة يظلان غير تنفيذيين ولا يمنحان callback تلقائياً.
 2. تنفيذ Plugin Commands وHook commands فقط عبر Runtime وpermission gateway الموجودين، مع manifest/approval gates ورفض أي arbitrary shell/process execution.
 3. إثبات Handoff end-to-end: توليد envelope من Agent runtime، حفظه مع ToolCall في المحادثة، إعادة تحميله والتحقق من schema وdigest والحالات.
 4. توصيل Agent progress والجولات والأدوات بواجهة المحادثة دون كشف المهمة أو الملفات أو الأسرار.

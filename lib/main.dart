@@ -56,6 +56,7 @@ import 'core/services/extensions/extension_registry_repository.dart';
 import 'core/services/extensions/extension_operation_repository.dart';
 import 'core/services/extensions/plugin_hook_registry.dart';
 import 'core/services/extensions/plugin_hook_manifest_lifecycle_service.dart';
+import 'core/services/extensions/plugin_hook_approval_repository.dart';
 import 'core/services/workspace/tool_run_registry.dart';
 import 'core/services/workspace/workspace_runtime.dart';
 import 'core/services/workspace/workspace_runtime_bootstrap.dart';
@@ -760,6 +761,10 @@ class MyApp extends StatelessWidget {
           create: (ctx) =>
               ExtensionRegistryRepository(ctx.read<ExtensionEntityStore>()),
         ),
+        Provider<PluginHookApprovalRepository>(
+          create: (ctx) =>
+              PluginHookApprovalRepository(ctx.read<ExtensionEntityStore>()),
+        ),
         Provider<ExtensionOperationRepository>(
           create: (ctx) =>
               ExtensionOperationRepository(ctx.read<ExtensionEntityStore>()),
@@ -771,6 +776,7 @@ class MyApp extends StatelessWidget {
             final service = PluginHookManifestLifecycleService(
               registry: ctx.read<ExtensionRegistryRepository>(),
               hookRegistry: ctx.read<PluginHookRegistry>(),
+              approvals: ctx.read<PluginHookApprovalRepository>(),
             );
             unawaited(service.start().catchError((Object _) {}));
             return service;

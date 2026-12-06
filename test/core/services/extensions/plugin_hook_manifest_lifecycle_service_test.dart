@@ -4,6 +4,8 @@ import 'package:Kelivo/core/database/extension_entity_store.dart';
 import 'package:Kelivo/core/models/extension_record.dart';
 import 'package:Kelivo/core/models/plugin_component.dart';
 import 'package:Kelivo/core/services/extensions/extension_registry_repository.dart';
+import 'package:Kelivo/core/services/extensions/plugin_hook_approval_repository.dart';
+import 'package:Kelivo/core/services/extensions/plugin_hook_manifest_adapter.dart';
 import 'package:Kelivo/core/services/extensions/plugin_hook_manifest_lifecycle_service.dart';
 import 'package:Kelivo/core/services/extensions/plugin_hook_registry.dart';
 
@@ -62,46 +64,76 @@ ExtensionRecord _plugin({
   },
 );
 
+PluginHookManifestBinding _bindingFor({
+  String packageDigest = _digestB,
+  String componentDigest = _digestA,
+}) =>
+    PluginHookManifestAdapter.adapt(
+      pluginId: 'demo-plugin',
+      pluginSourceDigest: packageDigest,
+      components: <PluginComponentDescriptor>[
+        _hookComponent(digest: componentDigest),
+      ],
+    ).bindings.single;
+
 void main() {
   late BusinessTestHarness harness;
   late ExtensionRegistryRepository registry;
+  late PluginHookApprovalRepository approvals;
 
   setUp(() async {
     harness = await createBusinessTestHarness();
     registry = ExtensionRegistryRepository(
       ExtensionEntityStore(harness.database),
     );
+    approvals = PluginHookApprovalRepository(
+      ExtensionEntityStore(harness.database),
+    );
   });
 
-  test('rehydrates enabled Plugin Hook catalog from persisted records', () async {
+  test('rehydrates only explicitly approved bindings from persisted records', () async {
     await registry.upsert(_plugin());
 
     final hooks = PluginHookRegistry();
     final lifecycle = PluginHookManifestLifecycleService(
       registry: registry,
       hookRegistry: hooks,
+      approvals: approvals,
     );
 
     await lifecycle.start();
+    expect(hooks.manifestBindingCount, 0);
+
+    final binding = _bindingFor();
+    await approvals.approve(binding);
+    await Future<void>.delayed(const Duration(milliseconds: 25));
+    await lifecycle.waitForIdle;
 
     expect(hooks.manifestBindingCount, 1);
-    final binding = hooks.manifestBindingsForPlugin('demo-plugin').single;
-    expect(binding.pluginSourceDigest, _digestB);
-    expect(binding.componentDigest, _digestA);
-    expect(binding.enabledByDefault, isFalse);
+    final restored = hooks.manifestBindingsForPlugin('demo-plugin').single;
+    expect(restored.pluginSourceDigest, _digestB);
+    expect(restored.componentDigest, _digestA);
+    expect(restored.enabledByDefault, isFalse);
+
+    final dispatch = await hooks.dispatch(
+      PluginHookContext(event: PluginHookEvent.sessionStart),
+    );
+    expect(dispatch.results, isEmpty);
 
     await lifecycle.dispose();
   });
 
-  test('enable, disable, and uninstall transitions reconcile the catalog', () async {
+  test('enable, disable, and uninstall reconcile bindings and consent', () async {
     await registry.upsert(
       _plugin(status: ExtensionLifecycleStatus.installed),
     );
+    await approvals.approve(_bindingFor());
 
     final hooks = PluginHookRegistry();
     final lifecycle = PluginHookManifestLifecycleService(
       registry: registry,
       hookRegistry: hooks,
+      approvals: approvals,
     );
 
     await lifecycle.start();
@@ -124,6 +156,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 25));
     await lifecycle.waitForIdle;
     expect(hooks.manifestBindingCount, 0);
+    expect(await approvals.listForPlugin('demo-plugin'), hasLength(1));
 
     await registry.transition(
       kind: 'plugin',
@@ -135,22 +168,26 @@ void main() {
     expect(hooks.manifestBindingCount, 1);
 
     await registry.remove('plugin', 'demo-plugin');
-    await Future<void>.delayed(const Duration(milliseconds: 25));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
     await lifecycle.waitForIdle;
     expect(hooks.manifestBindingCount, 0);
+    expect(await approvals.listForPlugin('demo-plugin'), isEmpty);
 
     await lifecycle.dispose();
   });
 
-  test('source updates replace both package and component digests', () async {
+  test('source updates invalidate old consent until the changed digests are approved', () async {
     await registry.upsert(_plugin());
+    await approvals.approve(_bindingFor());
 
     final hooks = PluginHookRegistry();
     final lifecycle = PluginHookManifestLifecycleService(
       registry: registry,
       hookRegistry: hooks,
+      approvals: approvals,
     );
     await lifecycle.start();
+    expect(hooks.manifestBindingCount, 1);
 
     await registry.upsert(
       _plugin(
@@ -158,12 +195,23 @@ void main() {
         componentDigest: _digestB,
       ),
     );
-    await Future<void>.delayed(const Duration(milliseconds: 25));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
     await lifecycle.waitForIdle;
 
-    final binding = hooks.manifestBindingsForPlugin('demo-plugin').single;
-    expect(binding.pluginSourceDigest, _digestA);
-    expect(binding.componentDigest, _digestB);
+    expect(hooks.manifestBindingCount, 0);
+    expect(await approvals.listForPlugin('demo-plugin'), isEmpty);
+
+    final updatedBinding = _bindingFor(
+      packageDigest: _digestA,
+      componentDigest: _digestB,
+    );
+    await approvals.approve(updatedBinding);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await lifecycle.waitForIdle;
+
+    final restored = hooks.manifestBindingsForPlugin('demo-plugin').single;
+    expect(restored.pluginSourceDigest, _digestA);
+    expect(restored.componentDigest, _digestB);
 
     await lifecycle.dispose();
   });

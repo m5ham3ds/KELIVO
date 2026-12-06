@@ -4,6 +4,9 @@ import 'package:Kelivo/core/models/extension_record.dart';
 import 'package:Kelivo/core/models/plugin_component.dart';
 import 'package:Kelivo/core/services/extensions/extension_registry_repository.dart';
 import 'package:Kelivo/core/services/extensions/plugin_manifest_service.dart';
+import 'package:Kelivo/core/services/extensions/plugin_hook_approval_repository.dart';
+import 'package:Kelivo/core/services/extensions/plugin_hook_manifest_adapter.dart';
+import 'package:Kelivo/core/services/extensions/plugin_hook_registry.dart';
 import 'package:Kelivo/shared/utils/file_picker_compat.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -21,6 +24,7 @@ class _PluginsPageState extends State<PluginsPage> {
   PluginManifestService? _service;
   Future<List<ExtensionRecord>>? _plugins;
   bool _busy = false;
+  Stream<List<PluginHookApproval>>? _hookApprovals;
 
   bool get _isArabic =>
       Localizations.localeOf(context).languageCode == 'ar';
@@ -32,6 +36,8 @@ class _PluginsPageState extends State<PluginsPage> {
       registry: context.read<ExtensionRegistryRepository>(),
     );
     _plugins ??= _service!.listPlugins();
+    _hookApprovals ??=
+        context.read<PluginHookApprovalRepository>().watch();
   }
 
   void _reload() {
@@ -204,6 +210,87 @@ class _PluginsPageState extends State<PluginsPage> {
     }
   }
 
+  List<PluginHookManifestBinding> _hookBindings(ExtensionRecord plugin) {
+    try {
+      return PluginHookManifestAdapter.adapt(
+        pluginId: plugin.id,
+        pluginSourceDigest: plugin.digest ?? '',
+        components: _components(plugin),
+      ).bindings;
+    } catch (_) {
+      return const <PluginHookManifestBinding>[];
+    }
+  }
+
+  Future<void> _setHookApproval(
+    PluginHookManifestBinding binding,
+    bool approved,
+  ) async {
+    if (approved) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(
+            _isArabic ? 'الموافقة على حدث Hook؟' : 'Approve Hook event?',
+          ),
+          content: Text(
+            _isArabic
+                ? 'ستُحفظ الموافقة لهذا الحدث مع بصمة Plugin وبصمة ملف Hooks الحاليين. لا تشغّل هذه الموافقة أي أمر أو Handler؛ التنفيذ غير متاح حتى إضافة Runtime وبوابة صلاحيات مستقلة.'
+                : 'This stores consent for this event against the current Plugin and Hook-file digests. It does not run any command or handler; execution remains unavailable until a separate Runtime and permission gate are implemented.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(_isArabic ? 'إلغاء' : 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(_isArabic ? 'موافقة' : 'Approve'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
+    setState(() => _busy = true);
+    try {
+      final repository = context.read<PluginHookApprovalRepository>();
+      if (approved) {
+        await repository.approve(binding);
+      } else {
+        await repository.revoke(
+          pluginId: binding.pluginId,
+          hookId: binding.hookId,
+        );
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            approved
+                ? (_isArabic ? 'تم حفظ موافقة الحدث: ' : 'Event consent saved: ') +
+                    binding.manifestEventName
+                : (_isArabic ? 'تم سحب موافقة الحدث: ' : 'Event consent revoked: ') +
+                    binding.manifestEventName,
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            (_isArabic ? 'تعذر تحديث الموافقة: ' : 'Could not update consent: ') +
+                error.toString(),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _uninstall(ExtensionRecord plugin) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -333,8 +420,8 @@ class _PluginsPageState extends State<PluginsPage> {
                   Expanded(
                     child: Text(
                       _isArabic
-                          ? 'التفعيل يحدّث حالة Plugin وفهرس Hook الوصفي فقط. لن تُنفذ Hook handlers أو Commands أو Scripts أو خوادم MCP؛ تشغيلها يحتاج Runtime وموافقات مستقلة.'
-                          : 'Enabling updates the Plugin state and inert Hook catalog only. Hook handlers, Commands, Scripts, and MCP servers remain non-executable until separate Runtime and approval gates exist.',
+                          ? 'التفعيل يحدّث حالة Plugin فقط. تُحفظ موافقة كل حدث ببصمتي المصدر الدقيقتين، لكنها لا تشغّل أي Handler أو Command أو Script أو خادم MCP؛ ما زال التنفيذ يحتاج Runtime وبوابة صلاحيات مستقلة.'
+                          : 'Enabling updates Plugin state only. Hook event consent is stored per exact source digests, but it never executes handlers, Commands, Scripts, or MCP servers; a separate Runtime and permission gate are still required.',
                     ),
                   ),
                 ],
@@ -377,6 +464,7 @@ class _PluginsPageState extends State<PluginsPage> {
                         itemBuilder: (context, index) {
                           final plugin = plugins[index];
                           final components = _components(plugin);
+                          final hookBindings = _hookBindings(plugin);
                           final warnings = plugin.metadata['warnings'];
                           return Card(
                             child: ExpansionTile(
@@ -409,6 +497,106 @@ class _PluginsPageState extends State<PluginsPage> {
                                           _statusLabel(component.status),
                                     ),
                                     isThreeLine: true,
+                                  ),
+                                if (hookBindings.isNotEmpty)
+                                  StreamBuilder<List<PluginHookApproval>>(
+                                    stream: _hookApprovals,
+                                    initialData: const <PluginHookApproval>[],
+                                    builder: (context, approvalSnapshot) {
+                                      final approvals =
+                                          approvalSnapshot.data ??
+                                          const <PluginHookApproval>[];
+                                      return Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          12,
+                                          4,
+                                          12,
+                                          12,
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              _isArabic
+                                                  ? 'موافقات أحداث Hook'
+                                                  : 'Hook event consent',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .titleSmall,
+                                            ),
+                                            for (final binding in hookBindings)
+                                              Builder(
+                                                builder: (context) {
+                                                  final approved = approvals.any(
+                                                    (item) =>
+                                                        item.matches(binding),
+                                                  );
+                                                  return ListTile(
+                                                    dense: true,
+                                                    leading: Icon(
+                                                      approved
+                                                          ? Icons.verified_user_outlined
+                                                          : Icons.shield_outlined,
+                                                    ),
+                                                    title: Text(
+                                                      binding.manifestEventName,
+                                                    ),
+                                                    subtitle: Text(
+                                                      _isArabic
+                                                          ? 'عدد المجموعات: ' +
+                                                              binding.matcherGroupCount.toString() +
+                                                              ' · المعالجات: ' +
+                                                              binding.handlerCount.toString() +
+                                                              '\nالموافقة مرتبطة ببصمتي المصدر ولا تسمح بالتنفيذ.'
+                                                          : 'Groups: ' +
+                                                              binding.matcherGroupCount.toString() +
+                                                              ' · handlers: ' +
+                                                              binding.handlerCount.toString() +
+                                                              '\nDigest-bound consent only; execution remains disabled.',
+                                                    ),
+                                                    isThreeLine: true,
+                                                    trailing: TextButton.icon(
+                                                      onPressed: _busy ||
+                                                              approvalSnapshot.hasError
+                                                          ? null
+                                                          : () => _setHookApproval(
+                                                              binding,
+                                                              !approved,
+                                                            ),
+                                                      icon: Icon(
+                                                        approved
+                                                            ? Icons.remove_circle_outline
+                                                            : Icons.check_circle_outline,
+                                                      ),
+                                                      label: Text(
+                                                        approved
+                                                            ? (_isArabic
+                                                                ? 'سحب'
+                                                                : 'Revoke')
+                                                            : (_isArabic
+                                                                ? 'موافقة'
+                                                                : 'Approve'),
+                                                      ),
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                            if (approvalSnapshot.hasError)
+                                              Text(
+                                                _isArabic
+                                                    ? 'تعذر قراءة سجل الموافقات؛ تم منع اعتماد الأحداث.'
+                                                    : 'Could not read consent records; Hook catalog stays blocked.',
+                                                style: TextStyle(
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .error,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      );
+                                    },
                                   ),
                                 if (warnings is List && warnings.isNotEmpty)
                                   Padding(
