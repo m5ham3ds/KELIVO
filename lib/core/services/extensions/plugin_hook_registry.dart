@@ -74,7 +74,7 @@ final class PluginHookRegistration {
 }
 
 /// A sanitized manifest-to-runtime event mapping. It contains no executable
-/// payload and is separate from trusted callback registrations.
+/// payload and is stored separately from trusted callback registrations.
 final class PluginHookManifestBinding {
   const PluginHookManifestBinding({
     required this.pluginId,
@@ -116,7 +116,7 @@ final class PluginHookManifestBinding {
     }
   }
 
-  /// Safe diagnostic metadata only. It never contains command, prompt or URL data.
+  /// Safe diagnostic metadata only. It never contains command or prompt data.
   Map<String, Object?> toJson() => <String, Object?>{
     'pluginId': pluginId,
     'hookId': hookId,
@@ -130,6 +130,7 @@ final class PluginHookManifestBinding {
     'requiresUserApproval': true,
   };
 }
+
 
 final class PluginHookExecutionResult {
   const PluginHookExecutionResult({
@@ -248,203 +249,13 @@ final class PluginHookRegistry {
   /// Atomically replaces the inert manifest catalog for one Plugin.
   ///
   /// Catalog entries have no callback and are never dispatch candidates.
-  /// They cannot be enabled until a trusted runtime adapter registers a
-  /// permission-aware callback separately.
+  /// They cannot be enabled until a trusted Runtime registers a separate,
+  /// permission-aware callback.
   void replaceManifestBindingsForPlugin({
     required String pluginId,
     required Iterable<PluginHookManifestBinding> bindings,
   }) {
-    if (!RegExp(r'^[a-z0-9][a-z0-9._-]{0,127}
-    final incoming = <String, PluginHookManifestBinding>{};
-    for (final binding in bindings) {
-      binding.validate();
-      if (binding.pluginId != pluginId) {
-        throw const PluginHookRegistryException('hook_manifest_binding_owner');
-      }
-      if (incoming.containsKey(binding.key)) {
-        throw const PluginHookRegistryException('hook_manifest_binding_duplicate');
-      }
-      incoming[binding.key] = binding;
-    }
-    final retainedCount = _manifestBindings.values
-        .where((binding) => binding.pluginId != pluginId)
-        .length;
-    if (retainedCount + incoming.length > maxRegistrations) {
-      throw const PluginHookRegistryException('hook_manifest_catalog_full');
-    }
-    _manifestBindings.removeWhere((_, binding) => binding.pluginId == pluginId);
-    _manifestBindings.addAll(incoming);
-  }
-
-  void removeManifestBindingsForPlugin(String pluginId) {
-    _manifestBindings.removeWhere((_, binding) => binding.pluginId == pluginId);
-  }
-
-
-  /// Enables a registration only after an explicit approval and exact digest
-  /// comparison. A changed Plugin source invalidates the old approval.
-  void enable({
-    required String pluginId,
-    required String hookId,
-    required String approvedSourceDigest,
-    required bool userApproved,
-  }) {
-    final key = '$pluginId:$hookId';
-    final registration = _registrations[key];
-    if (registration == null) {
-      throw const PluginHookRegistryException('hook_not_registered');
-    }
-    if (!userApproved) {
-      throw const PluginHookRegistryException('hook_approval_required');
-    }
-    if (approvedSourceDigest != registration.sourceDigest) {
-      throw const PluginHookRegistryException('hook_source_digest_changed');
-    }
-    _enabled.add(key);
-  }
-
-  void disable({required String pluginId, required String hookId}) {
-    _enabled.remove('$pluginId:$hookId');
-  }
-
-  void unregister({required String pluginId, required String hookId}) {
-    final key = '$pluginId:$hookId';
-    _enabled.remove(key);
-    _registrations.remove(key);
-    _manifestBindings.remove(key);
-  }
-
-  Future<PluginHookDispatchReport> dispatch(
-    PluginHookContext context,
-  ) async {
-    if (Zone.current[_dispatchZoneKey] == this) {
-      throw const PluginHookRegistryException('hook_recursive_dispatch_blocked');
-    }
-
-    final candidates = _registrations.values
-        .where(
-          (registration) =>
-              registration.event == context.event &&
-              _enabled.contains(registration.key),
-        )
-        .toList(growable: false)
-      ..sort((left, right) {
-        final priority = left.priority.compareTo(right.priority);
-        if (priority != 0) return priority;
-        final plugin = left.pluginId.compareTo(right.pluginId);
-        if (plugin != 0) return plugin;
-        return left.hookId.compareTo(right.hookId);
-      });
-
-    final results = <PluginHookExecutionResult>[];
-    var aborted = false;
-    await runZoned(
-      () async {
-        for (final registration in candidates) {
-          final stopwatch = Stopwatch()..start();
-          try {
-            await Future<void>.sync(
-              () => registration.callback(context),
-            ).timeout(registration.timeout);
-            results.add(
-              PluginHookExecutionResult(
-                pluginId: registration.pluginId,
-                hookId: registration.hookId,
-                event: registration.event,
-                status: PluginHookExecutionStatus.succeeded,
-                duration: stopwatch.elapsed,
-              ),
-            );
-          } on TimeoutException {
-            results.add(
-              PluginHookExecutionResult(
-                pluginId: registration.pluginId,
-                hookId: registration.hookId,
-                event: registration.event,
-                status: PluginHookExecutionStatus.timedOut,
-                duration: stopwatch.elapsed,
-                errorClass: 'TimeoutException',
-              ),
-            );
-            if (registration.failurePolicy ==
-                PluginHookFailurePolicy.stopEvent) {
-              aborted = true;
-              break;
-            }
-          } on Object catch (error) {
-            results.add(
-              PluginHookExecutionResult(
-                pluginId: registration.pluginId,
-                hookId: registration.hookId,
-                event: registration.event,
-                status: PluginHookExecutionStatus.failed,
-                duration: stopwatch.elapsed,
-                errorClass: error.runtimeType.toString(),
-              ),
-            );
-            if (registration.failurePolicy ==
-                PluginHookFailurePolicy.stopEvent) {
-              aborted = true;
-              break;
-            }
-          } finally {
-            stopwatch.stop();
-          }
-        }
-      },
-      zoneValues: <Object, Object>{_dispatchZoneKey: this},
-    );
-
-    return PluginHookDispatchReport(
-      event: context.event,
-      results: List<PluginHookExecutionResult>.unmodifiable(results),
-      aborted: aborted,
-    );
-  }
-}
-
-Map<String, Object?> _freezeHookMap(Map<String, Object?> value) {
-  late final String encoded;
-  try {
-    encoded = jsonEncode(value);
-  } on Object {
-    throw const PluginHookRegistryException('hook_context_invalid');
-  }
-  if (utf8.encode(encoded).length > PluginHookRegistry.maxContextBytes) {
-    throw const PluginHookRegistryException('hook_context_too_large');
-  }
-  final decoded = jsonDecode(encoded);
-  if (decoded is! Map) {
-    throw const PluginHookRegistryException('hook_context_invalid');
-  }
-  return Map<String, Object?>.unmodifiable({
-    for (final entry in decoded.entries)
-      if (entry.key is String)
-        entry.key as String: _freezeHookValue(entry.value),
-  });
-}
-
-Object? _freezeHookValue(Object? value) {
-  if (value == null || value is String || value is bool) return value;
-  if (value is num) {
-    if (!value.isFinite) {
-      throw const PluginHookRegistryException('hook_context_invalid_number');
-    }
-    return value;
-  }
-  if (value is List) {
-    return List<Object?>.unmodifiable(value.map(_freezeHookValue));
-  }
-  if (value is Map) {
-    return Map<String, Object?>.unmodifiable({
-      for (final entry in value.entries)
-        if (entry.key is String)
-          entry.key as String: _freezeHookValue(entry.value),
-    });
-  }
-  throw const PluginHookRegistryException('hook_context_invalid');
-}
-).hasMatch(pluginId)) {
+    if (!RegExp(r'^[a-z0-9][a-z0-9._-]{0,127}$').hasMatch(pluginId)) {
       throw const PluginHookRegistryException('hook_identity_invalid');
     }
     final incoming = <String, PluginHookManifestBinding>{};
