@@ -20,6 +20,15 @@
 - اجتازت مجموعة Phase 14F **56 اختباراً** في CI #266 عبر ستة ملفات؛ واجتاز Flutter Analyze وAndroid JVM/Robolectric ومحاكي 13P وبناء APK ARM64.
 - تم إصلاح مسار Maven Central: #264 فشل بسبب HTTP 429 أثناء تنزيل الاعتماديات، و#265 أُلغي قبل مرحلة الاختبارات، ثم نجح #266 بعد توسيع المرآة والتحقق من سياسة التوجيه.
 
+### تكامل Hook Manifest مع Registry — فهرس أحداث خامل
+
+- أضيف `PluginHookManifestAdapter` لربط أسماء الأحداث الخارجية المسموح بها فقط: `SessionStart` و`PreToolUse` و`PostToolUse` و`Stop` بالأحداث الداخلية المقابلة.
+- الأحداث غير المعروفة لا تُحوّل بالتخمين، بل تظهر ضمن `unmappedEventNames`.
+- أضيفت سجلات `PluginHookManifestBinding` إلى فهرس منفصل داخل `PluginHookRegistry`. هذه السجلات تحمل هوية Plugin وHook وبصمة ملف Hooks وأعداد المجموعات/المعالجات فقط؛ ولا تحمل أوامر أو Prompts أو URLs أو matcher payloads.
+- إعادة المزامنة تستبدل بصمات Manifest القديمة، وتعطيل Plugin يزيل فهرس أحداثه.
+- **قيد أمني مقصود:** الفهرس ليس Hook callback. لا يدخل في dispatch ولا يمكن تفعيله عبر `enable` قبل تسجيل callback موثوق منفصل. لذلك لم تُفتح أوامر `command/http/mcp_tool/prompt/agent` بعد، ولم تُنشأ موافقات دائمة بعد.
+- أضيفت ستة اختبارات محوّلة تغطي allowlist، والأحداث المجهولة، ورفض metadata غير الصالحة، وتحديث digest، وتعطيل Plugin، وعدم قابلية الفهرس للتنفيذ. سيُحسم قبولها في CI التالي.
+
 ### ما بقي لقبول 14F
 
 1. ربط manifest الخارجي بالـRegistry عبر mapping whitelist للأحداث، مع موافقة محفوظة ومقيدة بهوية Plugin وبصمة المصدر ودورة حياة enable/disable/update/remove. لا تفتح تنفيذ أوامر manifest ضمن هذه الخطوة.
