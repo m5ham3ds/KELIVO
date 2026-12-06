@@ -56,6 +56,7 @@ void main() {
   test('maps only exact whitelisted manifest events into inert bindings', () {
     final result = PluginHookManifestAdapter.adapt(
       pluginId: 'demo-plugin',
+      pluginSourceDigest: _digestB,
       components: <PluginComponentDescriptor>[_hookComponent()],
     );
 
@@ -74,12 +75,14 @@ void main() {
     expect(result.unmappedEventNames, <String>['FutureEvent']);
     expect(result.bindings.every((item) => !item.enabledByDefault), isTrue);
     expect(result.bindings.every((item) => item.requiresUserApproval), isTrue);
-    expect(result.bindings.every((item) => item.sourceDigest == _digestA), isTrue);
+    expect(result.bindings.every((item) => item.pluginSourceDigest == _digestB), isTrue);
+    expect(result.bindings.every((item) => item.componentDigest == _digestA), isTrue);
     expect(result.bindings.first.toJson().keys, containsAll([
       'pluginId',
       'hookId',
       'manifestEventName',
-      'sourceDigest',
+      'pluginSourceDigest',
+      'componentDigest',
       'event',
       'matcherGroupCount',
       'handlerCount',
@@ -91,6 +94,7 @@ void main() {
   test('does not bind invalid or non-disabled Hook components', () {
     final result = PluginHookManifestAdapter.adapt(
       pluginId: 'demo-plugin',
+      pluginSourceDigest: _digestB,
       components: <PluginComponentDescriptor>[
         _hookComponent(parseStatus: 'invalid'),
         _hookComponent(relativePath: 'hooks/active.json', status: 'inspect_only'),
@@ -105,6 +109,7 @@ void main() {
     expect(
       () => PluginHookManifestAdapter.adapt(
         pluginId: 'demo-plugin',
+        pluginSourceDigest: _digestB,
         components: <PluginComponentDescriptor>[
           _hookComponent(
             events: <Map<String, Object?>>[
@@ -126,6 +131,7 @@ void main() {
     final first = PluginHookManifestAdapter.reconcile(
       registry: registry,
       pluginId: 'demo-plugin',
+      pluginSourceDigest: _digestA,
       components: <PluginComponentDescriptor>[_hookComponent()],
       pluginEnabled: true,
     );
@@ -133,13 +139,14 @@ void main() {
     expect(first.bindings, hasLength(2));
     expect(registry.manifestBindingCount, 2);
     expect(
-      registry.manifestBindingsForPlugin('demo-plugin').first.sourceDigest,
+      registry.manifestBindingsForPlugin('demo-plugin').first.pluginSourceDigest,
       _digestA,
     );
 
     final second = PluginHookManifestAdapter.reconcile(
       registry: registry,
       pluginId: 'demo-plugin',
+      pluginSourceDigest: _digestA,
       components: <PluginComponentDescriptor>[
         _hookComponent(digest: _digestB),
       ],
@@ -148,13 +155,15 @@ void main() {
     expect(second.bindings, hasLength(2));
     expect(
       registry.manifestBindingsForPlugin('demo-plugin')
-          .every((item) => item.sourceDigest == _digestB),
+          .every((item) => item.pluginSourceDigest == _digestA &&
+              item.componentDigest == _digestB),
       isTrue,
     );
 
     PluginHookManifestAdapter.reconcile(
       registry: registry,
       pluginId: 'demo-plugin',
+      pluginSourceDigest: _digestA,
       components: <PluginComponentDescriptor>[
         _hookComponent(digest: _digestB),
       ],
@@ -168,6 +177,7 @@ void main() {
     PluginHookManifestAdapter.reconcile(
       registry: registry,
       pluginId: 'demo-plugin',
+      pluginSourceDigest: _digestB,
       components: <PluginComponentDescriptor>[_hookComponent()],
       pluginEnabled: true,
     );
@@ -194,10 +204,11 @@ void main() {
     expect(registry.manifestBindingCount, 2);
   });
 
-  test('adapter validates Plugin identity and component digest', () {
+  test('adapter validates Plugin identity and both source digests', () {
     expect(
       () => PluginHookManifestAdapter.adapt(
         pluginId: '../unsafe',
+        pluginSourceDigest: _digestB,
         components: <PluginComponentDescriptor>[_hookComponent()],
       ),
       throwsA(isA<PluginHookRegistryException>()),
@@ -205,6 +216,15 @@ void main() {
     expect(
       () => PluginHookManifestAdapter.adapt(
         pluginId: 'demo-plugin',
+        pluginSourceDigest: 'invalid',
+        components: <PluginComponentDescriptor>[_hookComponent()],
+      ),
+      throwsFormatException,
+    );
+    expect(
+      () => PluginHookManifestAdapter.adapt(
+        pluginId: 'demo-plugin',
+        pluginSourceDigest: _digestB,
         components: <PluginComponentDescriptor>[
           _hookComponent(digest: 'invalid'),
         ],

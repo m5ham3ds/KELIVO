@@ -20,10 +20,14 @@ final class PluginHookManifestAdapter {
 
   static PluginHookManifestAdapterResult adapt({
     required String pluginId,
+    required String pluginSourceDigest,
     required List<PluginComponentDescriptor> components,
   }) {
-    if (pluginId.trim().isEmpty || pluginId.length > 160) {
+    if (!RegExp(r'^[a-z0-9][a-z0-9._-]{0,127}$').hasMatch(pluginId)) {
       throw const PluginHookRegistryException('hook_identity_invalid');
+    }
+    if (!RegExp(r'^sha256:[0-9a-f]{64}$').hasMatch(pluginSourceDigest)) {
+      throw const FormatException('plugin_hook_package_digest_invalid');
     }
 
     final bindings = <PluginHookManifestBinding>[];
@@ -81,7 +85,8 @@ final class PluginHookManifestAdapter {
             pluginId: pluginId,
             hookId: 'manifest-${eventName.toLowerCase()}-$identity',
             manifestEventName: eventName,
-            sourceDigest: component.digest,
+            pluginSourceDigest: pluginSourceDigest,
+            componentDigest: component.digest,
             event: event,
             matcherGroupCount: matcherGroupCount,
             handlerCount: handlerCount,
@@ -108,11 +113,16 @@ final class PluginHookManifestAdapter {
   static PluginHookManifestAdapterResult reconcile({
     required PluginHookRegistry registry,
     required String pluginId,
+    required String pluginSourceDigest,
     required List<PluginComponentDescriptor> components,
     required bool pluginEnabled,
   }) {
     final result = pluginEnabled
-        ? adapt(pluginId: pluginId, components: components)
+        ? adapt(
+            pluginId: pluginId,
+            pluginSourceDigest: pluginSourceDigest,
+            components: components,
+          )
         : const PluginHookManifestAdapterResult.empty();
     registry.replaceManifestBindingsForPlugin(
       pluginId: pluginId,
