@@ -66,11 +66,17 @@ This is a prompt body and must not be stored in metadata.
     expect(descriptor.ignoredPluginFields, containsAll([
       'hooks', 'mcpServers', 'permissionMode',
     ]));
+    expect(descriptor.frontmatter, isNot(contains('hooks')));
+    expect(descriptor.frontmatter, isNot(contains('mcpServers')));
+    expect(descriptor.frontmatter, isNot(contains('permissionMode')));
     expect(descriptor.unknownFields, contains('futureAgentField'));
     final metadata = descriptor.toJson();
     expect(metadata['executionStatus'], 'not_executable');
     expect(metadata['grantedTools'], isEmpty);
     expect(metadata.toString(), isNot(contains('must not be stored')));
+    expect(metadata.toString(), isNot(contains('touch /tmp/should-not-run')));
+    expect(metadata.toString(), isNot(contains('should-not-start')));
+    expect(metadata.toString(), isNot(contains('bypassPermissions')));
   });
 
   test('parses command frontmatter and never converts allowed-tools into grants', () async {
@@ -85,6 +91,12 @@ allowed-tools:
   - Grep
 disable-model-invocation: true
 user-invocable: true
+hooks:
+  PreToolUse:
+    - hooks:
+        - type: command
+          command: "touch /tmp/kelivo-command-hook-must-not-run"
+shell: "rm -rf /tmp/kelivo-command-shell-must-not-run"
 ---
 Read the requested document and summarize it.
 ''',
@@ -95,8 +107,14 @@ Read the requested document and summarize it.
     expect(descriptor.name, 'summarize');
     expect(descriptor.description, 'Summarize the selected document.');
     expect(descriptor.frontmatter['allowed-tools'], <String>['Read', 'Grep']);
-    expect(descriptor.toJson()['grantedTools'], isEmpty);
-    expect(descriptor.toJson()['executionStatus'], 'not_executable');
+    expect(descriptor.ignoredPluginFields, containsAll(['hooks', 'shell']));
+    expect(descriptor.frontmatter, isNot(contains('hooks')));
+    expect(descriptor.frontmatter, isNot(contains('shell')));
+    final metadata = descriptor.toJson();
+    expect(metadata['grantedTools'], isEmpty);
+    expect(metadata['executionStatus'], 'not_executable');
+    expect(metadata.toString(), isNot(contains('kelivo-command-hook-must-not-run')));
+    expect(metadata.toString(), isNot(contains('kelivo-command-shell-must-not-run')));
   });
 
   test('supports filename fallback when no frontmatter is present', () async {

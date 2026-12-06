@@ -1,6 +1,6 @@
 # KELIVO — فهرس المراحل والحالة
 
-هذه الصفحة هي المدخل الحالي لخطة المشروع. الحالة المرجعية الحالية على `main` هي Phase 14F بعد نجاح CI #266 على الالتزام `7a4d00da53470c05af663b3138ea985706f22b69` بتاريخ 5 ديسمبر 2026. التقرير المرجعي الأحدث: [تقرير CI #266 وحالة 14F](CI-266-VERIFICATION-AND-PHASE-14F-STATUS-2026-12-06-AR.md). 14F ما زالت مفتوحة؛ نجحت اختبارات Agent runtime وHook Registry، وبقي تكامل manifest وPlugin Commands وواجهة التقدم وArtifact Ledger واختبارات Handoff end-to-end.
+هذه الصفحة هي المدخل الحالي لخطة المشروع. الحالة المرجعية الحالية على `main` هي Phase 14F. اجتاز كود Agent/Hook الأساسي CI #266 على الالتزام `7a4d00da53470c05af663b3138ea985706f22b69` بتاريخ 5 ديسمبر 2026؛ وأضيفت بعده تحديثات توثيقية على `5ed0c395`، ثم تنقية Frontmatter واختباراتها في التغيير الجاري التحقق منه. التقرير المرجعي الأحدث: [تقرير CI #266 وحالة 14F](CI-266-VERIFICATION-AND-PHASE-14F-STATUS-2026-12-06-AR.md). 14F ما زالت مفتوحة؛ نجحت اختبارات Agent runtime وHook Registry، وبقي تكامل manifest وPlugin Commands وواجهة التقدم وArtifact Ledger واختبارات Handoff end-to-end.
 
 ## مشكلة تحديث APK فوق النسخة المثبتة — مانع إصدار حرج
 
@@ -96,8 +96,8 @@
 ## حالة الفروع
 
 - خط العمل الحالي هو `main` ورأسه `7a4d00da53470c05af663b3138ea985706f22b69`.
-- `phase-14c5-mrtr-subscriptions` متأخر 75 commit ولا يحتوي commits فريدة مقارنة بـmain.
-- `phase-14f1-structured-agent-handoff` متأخر 31 commit ولا يحتوي commits فريدة مقارنة بـmain.
+- `phase-14c5-mrtr-subscriptions` متأخر 77 commit ولا يحتوي commits فريدة مقارنة بـmain عند `5ed0c395`.
+- `phase-14f1-structured-agent-handoff` متأخر 33 commit ولا يحتوي commits فريدة مقارنة بـmain عند `5ed0c395`.
 - لا توجد Pull Requests مفتوحة. لم يُنشأ فرع جديد ولم تُحرّك أو تُحذف الفروع القديمة.
 
 ## وثائق المرجع الحالية

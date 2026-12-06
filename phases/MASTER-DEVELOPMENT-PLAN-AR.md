@@ -1,7 +1,7 @@
 # KELIVO — الخطة الهندسية الرئيسية v2
 
 
-> **الحالة التنفيذية المرجعية — 6 ديسمبر 2026:** `main` عند `7a4d00da53470c05af663b3138ea985706f22b69`، وCI #266 ناجح بالكامل. Phase 14F ما زالت نشطة: أضيف Agent lifecycle dispatch وسجل Hook داخلي وHook manifest metadata parser، واجتازت 56 اختباراً مخصصاً؛ لم تُقبل المرحلة بعد. المتبقي هو manifest-to-registry مع موافقة/حفظ آمن، Plugin Commands/Hook commands ضمن Runtime محدود، قبول Handoff بعد إعادة تحميل المحادثة، Agent progress UI، وArtifact Ledger integration. راجع [تقرير التحقق #266](CI-266-VERIFICATION-AND-PHASE-14F-STATUS-2026-12-06-AR.md) للحالة والأدلة. هذا التحديث يتقدم على لقطات 30 نوفمبر و#247 التاريخية أدناه. لا تبدأ 14G قبل قبول 14F.
+> **الحالة التنفيذية المرجعية — 6 ديسمبر 2026:** كود Agent/Hook الأساسي عند `7a4d00da53470c05af663b3138ea985706f22b69` اجتاز CI #266 بالكامل؛ رأس `main` وصل لاحقاً إلى `5ed0c395` بتوثيق فقط، ويجري الآن التحقق من تنقية Frontmatter والاختبارات المضافة. Phase 14F ما زالت نشطة: أضيف Agent lifecycle dispatch وسجل Hook داخلي وHook manifest metadata parser، واجتازت 56 اختباراً مخصصاً؛ لم تُقبل المرحلة بعد. المتبقي هو manifest-to-registry مع موافقة/حفظ آمن، Plugin Commands/Hook commands ضمن Runtime محدود، قبول Handoff بعد إعادة تحميل المحادثة، Agent progress UI، وArtifact Ledger integration. راجع [تقرير التحقق #266](CI-266-VERIFICATION-AND-PHASE-14F-STATUS-2026-12-06-AR.md) للحالة والأدلة. هذا التحديث يتقدم على لقطات 30 نوفمبر و#247 التاريخية أدناه. لا تبدأ 14G قبل قبول 14F.
 
 ## منصة وكيل إنتاج فيديو مفتوحة وقابلة للتركيب من خلال المحادثة فقط
 

@@ -30,12 +30,12 @@ final class PluginPromptDescriptor {
   static const Set<String> _ignoredAgentFields = <String>{
     'permissionMode', 'hooks', 'mcpServers', 'initialPrompt',
   };
+  static const Set<String> _ignoredCommandFields = <String>{'hooks', 'shell'};
   static const Set<String> _commandFields = <String>{
     'description', 'when_to_use', 'argument-hint', 'arguments',
     'disable-model-invocation', 'user-invocable', 'allowed-tools',
     'disallowed-tools', 'model', 'effort', 'context', 'agent',
-    'background', 'hooks', 'shell', 'metadata', 'license',
-    'compatibility',
+    'background', 'metadata', 'license', 'compatibility',
   };
 
   final String kind;
@@ -97,6 +97,9 @@ final class PluginPromptDescriptor {
     }
     final lines = normalized.split('\n');
     if (lines.isEmpty || !_isFence(lines.first)) {
+      final persistedFrontmatter = Map<String, Object?>.from(values)
+        ..removeWhere((key, _) => ignored.contains(key));
+
       return PluginPromptDescriptor(
         kind: kind,
         name: fallbackName,
@@ -150,7 +153,7 @@ final class PluginPromptDescriptor {
       final supported = kind == 'agent' ? _agentFields : _commandFields;
       final ignored = kind == 'agent'
           ? _ignoredAgentFields
-          : const <String>{};
+          : _ignoredCommandFields;
       final unknown = values.keys
           .where((key) => !supported.contains(key) && !ignored.contains(key))
           .toList()
@@ -163,7 +166,7 @@ final class PluginPromptDescriptor {
       }
       if (ignoredPresent.isNotEmpty) {
         warnings.add(
-          'plugin_ignored_fields_preserved:${ignoredPresent.join(',')}',
+          'plugin_ignored_fields_omitted:${ignoredPresent.join(',')}',
         );
       }
       warnings.addAll(_validateFieldTypes(kind, values));
@@ -196,7 +199,7 @@ final class PluginPromptDescriptor {
         description: description,
         hasFrontmatter: true,
         parseStatus: 'valid',
-        frontmatter: Map<String, Object?>.unmodifiable(values),
+        frontmatter: Map<String, Object?>.unmodifiable(persistedFrontmatter),
         unknownFields: List<String>.unmodifiable(unknown),
         ignoredPluginFields: List<String>.unmodifiable(ignoredPresent),
         warnings: List<String>.unmodifiable(warnings.toSet().toList()..sort()),
@@ -292,7 +295,7 @@ final class PluginPromptDescriptor {
     } else {
       requireString(<String>{
         'description', 'when_to_use', 'argument-hint', 'model', 'effort',
-        'context', 'agent', 'shell', 'license', 'compatibility',
+        'context', 'agent', 'license', 'compatibility',
       });
       requireStringOrList(<String>{
         'arguments', 'allowed-tools', 'disallowed-tools',
@@ -302,9 +305,6 @@ final class PluginPromptDescriptor {
       });
       if (values['metadata'] != null && values['metadata'] is! Map) {
         invalid.add('metadata');
-      }
-      if (values['hooks'] != null && values['hooks'] is! Map) {
-        invalid.add('hooks');
       }
     }
     invalid.sort();
