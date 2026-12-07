@@ -111,10 +111,11 @@ void main() {
       find.byKey(const ValueKey('agent-handoff-tool-summary')),
     );
     expect(
-      find.text(AppLocalizations.of(firstContext)!.workspaceToolRunning),
+      find.text(
+        '${AppLocalizations.of(firstContext)!.workspaceToolRunning} · Reviewer',
+      ),
       findsOneWidget,
     );
-    expect(find.text('Reviewer'), findsOneWidget);
     expect(find.text('private delegated task'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -131,10 +132,11 @@ void main() {
       find.byKey(const ValueKey('agent-handoff-tool-summary')),
     );
     expect(
-      find.text(AppLocalizations.of(secondContext)!.toolApprovalPending),
+      find.text(
+        '${AppLocalizations.of(secondContext)!.toolApprovalPending} · Reviewer',
+      ),
       findsOneWidget,
     );
-    expect(find.text('Reviewer'), findsOneWidget);
   });
 
   testWidgets('does not display malformed or unsupported envelopes', (

@@ -184,17 +184,17 @@ class AgentHandoffToolSummary extends StatelessWidget {
             const SizedBox(height: 8),
             Divider(height: 1, color: colors.outlineVariant),
             const SizedBox(height: 7),
-            Text(
-              envelope.status == AgentHandoffStatus.succeeded
-                  ? l10n.chatMessageWidgetResult
-                  : status,
-              style: TextStyle(
-                color: colors.onSurfaceVariant,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
+            if (envelope.status == AgentHandoffStatus.succeeded) ...[
+              Text(
+                l10n.chatMessageWidgetResult,
+                style: TextStyle(
+                  color: colors.onSurfaceVariant,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-            const SizedBox(height: 3),
+              const SizedBox(height: 3),
+            ],
             Text(
               resultText,
               maxLines: 5,
