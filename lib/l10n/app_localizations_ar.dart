@@ -3183,6 +3183,9 @@ class AppLocalizationsAr extends AppLocalizationsEn {
   String mcpConversationSheetToolsCount(int enabled, int total) => "الأدوات: ${enabled}/${total}";
 
   @override
+  String agentHandoffMetrics(int turns, int tools) => "${turns} جولات · ${tools} استدعاءات أدوات";
+
+  @override
   String get mcpServerEditSheetEnabledLabel => "مفعّل";
 
   @override

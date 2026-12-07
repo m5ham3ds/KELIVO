@@ -5974,5 +5974,12 @@
   "workspaceEnvDependencyBrowserRenderer": "Playwright + Chromium（实验性）",
   "workspaceEnvDependencyBrowserRendererDetail": "Ubuntu/Debian ARM64/x64 的私有 Node.js 26 + Playwright 1.65.1 + Chromium HTML 渲染运行时。",
   "workspaceEnvBrowserRendererExperimentalNote": "可选的环境内安装。安装会启动 Chromium 并截取阿拉伯语 RTL 测试帧。Android PRoot 并非 Playwright 官方支持平台，具体设备上可能失败。",
-  "workspaceEnvDependencyUnsupported": "此发行版或架构不受支持"
+  "workspaceEnvDependencyUnsupported": "此发行版或架构不受支持",
+  "agentHandoffMetrics": "{turns} 轮 · {tools} 次工具调用",
+  "@agentHandoffMetrics": {
+    "placeholders": {
+      "turns": { "type": "int" },
+      "tools": { "type": "int" }
+    }
+  }
 }

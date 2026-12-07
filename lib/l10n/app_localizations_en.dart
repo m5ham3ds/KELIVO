@@ -3567,6 +3567,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String agentHandoffMetrics(int turns, int tools) {
+    return '$turns rounds · $tools tool calls';
+  }
+
+  @override
   String get mcpServerEditSheetEnabledLabel => 'Enabled';
 
   @override

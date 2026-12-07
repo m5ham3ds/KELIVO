@@ -7672,5 +7672,12 @@
   "workspaceEnvDependencyBrowserRenderer": "Playwright + Chromium (تجريبي)",
   "workspaceEnvDependencyBrowserRendererDetail": "Node.js 26 وPlaywright 1.65.1 وChromium لتصيير صفحات HTML. حزمة تجريبية لـUbuntu/Debian على ARM64/x64.",
   "workspaceEnvBrowserRendererExperimentalNote": "تثبيت اختياري داخل بيئة Linux فقط. يختبر التثبيت تشغيل Chromium والتقاط إطار عربي RTL؛ Android PRoot ليس منصة مدعومة رسمياً، وقد يفشل الاختبار حسب الجهاز.",
-  "workspaceEnvDependencyUnsupported": "غير مدعوم في هذا التوزيع أو لهذه المعمارية"
+  "workspaceEnvDependencyUnsupported": "غير مدعوم في هذا التوزيع أو لهذه المعمارية",
+  "agentHandoffMetrics": "{turns} جولات · {tools} استدعاءات أدوات",
+  "@agentHandoffMetrics": {
+    "placeholders": {
+      "turns": { "type": "int" },
+      "tools": { "type": "int" }
+    }
+  }
 }

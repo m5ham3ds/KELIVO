@@ -3429,6 +3429,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpConversationSheetConnected => '已连接';
 
   @override
+  String agentHandoffMetrics(int turns, int tools) {
+    return '$turns 轮 · $tools 次工具调用';
+  }
+
+  @override
   String mcpConversationSheetToolsCount(int enabled, int total) {
     return '工具: $enabled/$total';
   }

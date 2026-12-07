@@ -9,6 +9,7 @@ import 'package:Kelivo/features/intelligent_ui/host/ui_generation_state.dart';
 import 'package:markstream/markstream_core.dart' show SourceSpan;
 import 'package:markstream/markstream.dart' show SelectableSpanAdapter;
 import 'tool_permission_widgets.dart';
+import 'agent_handoff_tool_summary.dart';
 import '../../provider/widgets/oauth_message_recovery.dart';
 import 'dart:async';
 import 'dart:collection';
@@ -7044,6 +7045,15 @@ class _ToolCallItemState extends State<_ToolCallItem> {
                 ),
               ],
             ),
+            if (widget.part.toolName == 'plugin_agent_execute') ...[
+              const SizedBox(height: 8),
+              AgentHandoffToolSummary(
+                content: widget.part.content,
+                agentName: widget.part.arguments['agent_name']?.toString(),
+                isLoading: widget.part.loading && !isPendingApproval,
+                isAwaitingApproval: isPendingApproval,
+              ),
+            ],
             if (isWorkspace) ...[
               const SizedBox(height: 8),
               WorkspaceToolCardBody(

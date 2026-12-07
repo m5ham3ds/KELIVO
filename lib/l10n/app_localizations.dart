@@ -6573,6 +6573,9 @@ abstract class AppLocalizations {
   /// **'Tools: {enabled}/{total}'**
   String mcpConversationSheetToolsCount(int enabled, int total);
 
+  /// Summarizes the delegated Agent's bounded execution usage.
+  String agentHandoffMetrics(int turns, int tools);
+
   /// No description provided for @mcpServerEditSheetEnabledLabel.
   ///
   /// In en, this message translates to:
