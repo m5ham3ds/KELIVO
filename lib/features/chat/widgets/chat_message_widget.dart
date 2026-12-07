@@ -7048,7 +7048,7 @@ class _ToolCallItemState extends State<_ToolCallItem> {
             if (widget.part.toolName == 'plugin_agent_execute') ...[
               const SizedBox(height: 8),
               AgentHandoffToolSummary(
-                content: widget.part.content,
+                content: widget.part.content ?? '',
                 agentName: widget.part.arguments['agent_name']?.toString(),
                 isLoading: widget.part.loading && !isPendingApproval,
                 isAwaitingApproval: isPendingApproval,
