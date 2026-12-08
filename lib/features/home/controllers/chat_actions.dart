@@ -25,6 +25,8 @@ import '../../../core/services/api/stream/stream_chunk.dart';
 import '../../../core/services/api/stream/stream_chunk_handler.dart';
 import '../../../core/services/api/tool_call_cancellation.dart';
 import '../../../core/services/chat/chat_service.dart';
+import '../../../core/services/extensions/extension_registry_repository.dart';
+import '../services/plugin_command_runtime.dart';
 import '../../../core/services/mobile_background.dart';
 import '../../../core/services/logging/flutter_logger.dart';
 import '../../../l10n/app_localizations.dart';
@@ -1172,6 +1174,21 @@ class ChatActions {
         assistantProvider.resolveConversationAssistant(
           conversation.assistantId,
         );
+    PluginCommandPrompt? pluginCommand;
+    if (!scheduled) {
+      final request = PluginCommandRequest.tryParse(input.text);
+      if (request != null) {
+        try {
+          pluginCommand = await PluginCommandRuntime(
+            registry: contextProvider.read<ExtensionRegistryRepository>(),
+          ).resolve(request);
+        } on PluginCommandException catch (error) {
+          return ChatActionResult.error(error.code);
+        } catch (_) {
+          return ChatActionResult.error('plugin_command_unavailable');
+        }
+      }
+    }
     final assistantId = assistant?.id;
     final modelConfig =
         modelOverride ??
@@ -1255,6 +1272,7 @@ class ChatActions {
         generationRunId: generationRunId,
         approvalService: approvalService,
         askUserService: askUserService,
+        pluginCommand: pluginCommand,
       ),
     );
     return ChatActionResult.success(
@@ -1279,6 +1297,7 @@ class ChatActions {
     required String? generationRunId,
     required ToolApprovalService? approvalService,
     required AskUserInteractionService? askUserService,
+    required PluginCommandPrompt? pluginCommand,
   }) async {
     // Nothing awaits this future, so every failure has to be caught here.
     try {
@@ -1336,6 +1355,7 @@ class ChatActions {
             askUserService: askUserService,
             processingMessageId: assistantMessage.id,
             requiredAttachmentMessageId: userMessage.id,
+            pluginCommand: pluginCommand,
           );
 
       // Build user image paths

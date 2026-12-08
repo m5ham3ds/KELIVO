@@ -28,6 +28,8 @@ import '../../../core/services/api/reasoning/reasoning_dialects.dart';
 import '../../../core/services/model_spec/model_spec_resolver.dart';
 import '../../../core/providers/workspace_provider.dart';
 import '../../../core/services/chat/chat_service.dart';
+import '../../../core/services/extensions/extension_registry_repository.dart';
+import '../../../core/services/extensions/plugin_command_runtime.dart';
 import '../../../core/services/chat/document_text_extractor.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../core/services/logging/context_logger.dart';
@@ -181,6 +183,7 @@ class MessageGenerationService {
     bool syncWorkspaceAttachments = true,
     bool persistWorldBookActivation = true,
     void Function(int before, int after)? onWorldBookActivationPersisted,
+    PluginCommandPrompt? pluginCommand,
   }) async {
     final cfg = settings
         .getProviderConfig(providerKey)
@@ -355,7 +358,7 @@ class MessageGenerationService {
       assistant,
       conversationId: currentConversation?.id,
     );
-    final toolRegistrySession =
+    var toolRegistrySession =
         generationController.buildToolRegistrySession(
       settings,
       assistant,
@@ -366,6 +369,13 @@ class MessageGenerationService {
       workspaceContext: workspaceContext,
       conversationId: currentConversation?.id,
     );
+    if (pluginCommand != null) {
+      toolRegistrySession = toolRegistrySession.createRestrictedSession(
+        allowedToolNames: pluginCommand.filterToolNames(
+          toolRegistrySession.executableToolNames,
+        ),
+      );
+    }
     final toolDefs = toolRegistrySession.providerDefinitions;
     return UnprocessedRequestContext(
       apiMessages: apiMessages,
@@ -548,6 +558,7 @@ class MessageGenerationService {
     AskUserInteractionService? askUserService,
     String? processingMessageId,
     String? requiredAttachmentMessageId,
+    PluginCommandPrompt? pluginCommand,
   }) async {
     var requestRevision = currentConversation == null
         ? null
@@ -578,6 +589,15 @@ class MessageGenerationService {
         assistant: assistant,
       ),
     );
+    final verifiedPluginCommand = pluginCommand == null
+        ? null
+        : await PluginCommandRuntime(
+            registry: contextProvider.read<ExtensionRegistryRepository>(),
+          ).resolve(pluginCommand.request);
+    if (verifiedPluginCommand != null &&
+        verifiedPluginCommand.sourceDigest != pluginCommand.sourceDigest) {
+      throw const PluginCommandException('plugin_command_source_changed');
+    }
     final packed = await assembleUnprocessedRequestContext(
       messages: messages,
       versionSelections: versionSelections,
@@ -588,6 +608,7 @@ class MessageGenerationService {
       providerKey: providerKey,
       modelId: modelId,
       requiredAttachmentMessageId: requiredAttachmentMessageId,
+      pluginCommand: verifiedPluginCommand,
       onWorldBookActivationPersisted: (before, after) {
         // Accept only this preparation's own write. A history edit before or
         // during persistence invalidates provenance and must not be rebased.
@@ -689,8 +710,25 @@ class MessageGenerationService {
       await messageBuilderService.inlineLocalImages(apiMessages);
     }
 
+    if (verifiedPluginCommand != null) {
+      final commandMessage = <String, dynamic>{
+        'role': 'user',
+        'content': verifiedPluginCommand.toModelMessage(),
+      };
+      final last = apiMessages.isEmpty ? null : apiMessages.last;
+      if (last != null &&
+          last['role'] == 'assistant' &&
+          (last['content'] == null ||
+              last['content'].toString().trim().isEmpty)) {
+        apiMessages.insert(apiMessages.length - 1, commandMessage);
+      } else {
+        apiMessages.add(commandMessage);
+      }
+    }
+
     if (currentConversation != null &&
-        chatService.contextOperationsFor(currentConversation.id).isNotEmpty) {
+        (verifiedPluginCommand != null ||
+            chatService.contextOperationsFor(currentConversation.id).isNotEmpty)) {
       final window = ModelSpecResolver.instance
           .spec(cfg, modelId)
           .contextWindow;
