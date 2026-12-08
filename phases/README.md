@@ -1,6 +1,24 @@
 # KELIVO — فهرس المراحل والحالة
 
-هذه الصفحة هي المدخل الحالي لخطة المشروع. الحالة المرجعية على `main` هي Phase 14F. اكتمل CI #275 بنجاح على الالتزام `01666d6a0b49afe4aad6ad6372b6f7d9881e3b5c` بتاريخ 6 ديسمبر 2026، ونجحت بوابة Phase 14F فيه بـ65 اختباراً عبر ثمانية ملفات. الخطوة التالية تحفظ موافقات Hook لكل حدث مع ربطها ببصمتي المصدر وتبقي التنفيذ معطلاً حتى اكتمال Runtime الآمن. Phase 14F ما زالت مفتوحة حتى تكتمل Commands وHandoff end-to-end وواجهة التقدم وArtifact Ledger وتكامل الصلاحيات.
+هذه الصفحة هي المدخل الحالي لخطة المشروع. الحالة المرجعية على `main` هي Phase 14F، وآخر تحقق كامل هو [CI #281](https://github.com/m5ham3ds/KELIVO/actions/runs/47863867905) على الالتزام `2ab442738af2eb7071097c965e9a84f0ac5ad492` بتاريخ 7 ديسمبر 2026. اجتازت بوابة Phase 14F **76 اختباراً**، بما فيها اختبار حفظ Agent Handoff مع ToolCall وإعادة تحميله من SQLite. Phase 14F ما زالت مفتوحة؛ متطلبات Plugin Commands/Hook runtime وArtifact Ledger وAgent progress وتكامل الصلاحيات ما زالت مطلوبة قبل 14G. راجع [تقرير CI #278–#281](CI-278-281-VERIFICATION-AND-PHASE-14F-STATUS-2026-12-07-AR.md).
+
+## أحدث تحقق ناجح — CI #281، 7 ديسمبر 2026
+
+[CI #281](https://github.com/m5ham3ds/KELIVO/actions/runs/47863867905) اكتمل بنجاح على `main` عند الالتزام `2ab442738af2eb7071097c965e9a84f0ac5ad492`.
+
+- الوظيفتان: Android audit/build وجمع السجلات/تقرير Markdown؛ كل خطواتهما المنفذة ناجحة.
+- Flutter Analyze، Android-only audit، التوطين، Environment lifecycle، و14A/14B/14E: نجاح.
+- Phase 14F: **76 اختباراً ناجحاً عبر 11 ملفاً**، بما فيها اختبار Handoff ToolCall persistence/SQLite reload.
+- Gemini/OAuth و14C.4 وMCP/STDIO و14D والحزم المحلية: نجاح.
+- Android JVM/Robolectric: `BUILD SUCCESSFUL in 5m 13s`.
+- Phase 13P Android Emulator E2E: نجاح.
+- APK: 42,027,975 bytes؛ ABI `arm64-v8a` فقط؛ SHA-256 `0d5a0339350253ffcf2d07060c1993fb281551a4d1770dd274704e43f74b7a47`.
+- APK Artifact: `16081139220`؛ Build report: `16082471540`؛ Raw logs: `16080578602`.
+- [APK](https://github.com/m5ham3ds/KELIVO/actions/runs/47863867905/artifacts/16081139220) · [Report](https://github.com/m5ham3ds/KELIVO/actions/runs/47863867905/artifacts/16082471540) · [Raw logs](https://github.com/m5ham3ds/KELIVO/actions/runs/47863867905/artifacts/16080578602).
+
+**الإصلاحات:** #279 توقف عند nullable String في `chat_message_widget.dart` وأُصلح في `594803c1`. #280 كشف تكرار رسالة الرفض وتوقعاً غير مطابق للنص المركب لحالة التشغيل؛ أُصلحا في `2ab4427`. نجح #281 بعد الإصلاحين. التفاصيل في تقرير CI #278–#281.
+
+**حدود القبول:** Handoff persistence اجتاز الاختبار لكنه لا يثبت Artifact Ledger. Phase 14F ما زالت مفتوحة، ولا يبدأ 14G قبل Plugin Commands وHook runtime وArtifact Ledger وAgent progress واختبارات الصلاحيات. مانع شهادة توقيع Release والتحديث فوق نسخة مثبتة مستقل وما زال مفتوحاً.
 
 ## مشكلة تحديث APK فوق النسخة المثبتة — مانع إصدار حرج
 
@@ -9,7 +27,7 @@
 - **التقرير الملزم:** [ANDROID-APK-IN-PLACE-UPDATE-FAILURE-REPORT-AR.md](ANDROID-APK-IN-PLACE-UPDATE-FAILURE-REPORT-AR.md)
 - **الحالة:** السبب مؤكد؛ الإصلاح لم يُنفّذ بعد؛ جميع معايير القبول في التقرير مطلوبة قبل إغلاق المشكلة.
 
-## أحدث بناء ناجح — CI #266
+## تحقق سابق — CI #266
 
 [GitHub Actions #266](https://github.com/m5ham3ds/KELIVO/actions/runs/47571647409) اكتمل بنجاح على `main` عند الالتزام `7a4d00da53470c05af663b3138ea985706f22b69` في 5 ديسمبر 2026.
 
@@ -107,20 +125,20 @@
 - **Phase 13R:** اختبارات Environment install lifecycle وRobolectric وEmulator وبناء ARM64 اجتازت #208 وأعيدت في #241؛ اختبار الهاتف الفعلي عند مغادرة التطبيق/Recents وبعد commit point ما زال مطلوباً.
 - **Phase 14A–14D:** مقبولة عبر CI #162 و#164 و#199 و#204.
 - **Phase 14E:** مقبولة بالكامل عبر CI #233.
-- **Phase 14F:** نشطة. Parser وAgentExecutor وStructured Handoff وenabled-only Plugin gate وربط الإلغاء موجودة. CI #266 اجتاز 56 اختباراً تشمل AgentExecutor runtime وHook Registry وHook Manifest. أضيف dispatch لأحداث `agentStart` و`agentComplete` بعد الموافقة. ما زال Hook manifest غير موصول بتسجيل Registry الحي، وPlugin Commands/Hook commands غير تنفيذية، وواجهة تقدم Agent وArtifact Ledger واختبار Handoff بعد إعادة تحميل المحادثة متبقية.
+- **Phase 14F:** نشطة وغير مقبولة بعد. CI #281 اجتاز 76 اختباراً عبر 11 ملفاً، بما فيها AgentExecutor وHook Registry/Manifest lifecycle واختبار حفظ ToolCall/Handoff وإعادة تحميل SQLite. هذا يغلق إثبات persistence المحدد، لا Artifact Ledger ولا تنفيذ Plugin Commands/Hook commands. واجهة تقدم Agent وتكامل الصلاحيات واختبارات ToolHandler النهائية ما زالت مطلوبة.
 - **Phase 14G–14H:** لم تبدأ.
 
 لا يساوي نجاح بناء APK إغلاق قبول جميع المراحل، ولا يحل مانع تحديث APK بسبب اختلاف شهادة التوقيع.
 
 ## المرحلة النشطة — Phase 14F
 
-التقرير التفصيلي والقرار الحالي: [تقرير CI #266 وحالة 14F](CI-266-VERIFICATION-AND-PHASE-14F-STATUS-2026-12-06-AR.md) و[تقرير التنفيذ](PHASE-14F-AGENTS-COMMANDS-HOOKS-IMPLEMENTATION-STATUS-AR.md).
+التقرير المرجعي الأحدث: [تقرير CI #278–#281 وحالة 14F](CI-278-281-VERIFICATION-AND-PHASE-14F-STATUS-2026-12-07-AR.md)، مع [تقرير التنفيذ التفصيلي](PHASE-14F-AGENTS-COMMANDS-HOOKS-IMPLEMENTATION-STATUS-AR.md).
 
 - 14E مقبولة عبر CI #233.
 - Frontmatter Agent/Command محدود إلى 64 KiB؛ لا يُخزّن Markdown body ولا يمنح frontmatter صلاحيات.
 - `plugin_agent_list` و`plugin_agent_execute` موصولتان بمسار المحادثة؛ التنفيذ يتطلب موافقة يدوية مستقلة ويعيد فحص Plugin enabled وsource digest بعد الموافقة.
 - Agent child tools محصورة في الأدوات المسموحة عبر Parent Gateway؛ CI #266 اجتاز اختبارات runtime للـallowlist والميزانيات والمهلة والإلغاء.
-- `AgentHandoffEnvelope` schema v1 موجود، لكن إثبات حفظه وإعادة تحميله end-to-end ما زال مطلوباً.
+- `AgentHandoffEnvelope` schema v1 موجود؛ اختبار حفظ ToolCall مع الـEnvelope وإعادة فتح قاعدة البيانات وتحميله نجح في CI #281. بقي إثبات استخدام Artifact Ledger الحقيقي والتحقق من المراجع والبصمات.
 - Hook Registry الداخلي و`agentStart`/`agentComplete` dispatch موجودة، و56 اختبار Phase14F اجتازت في #266.
 - Plugin Hook Manifest مرتبط بفهرس خامل ومخزن موافقات دائمة مرتبطة ببصمتي المصدر؛ اجتاز ذلك CI #276. يجري تعزيز تنظيف الموافقات اليتيمة وحماية مفاتيحها والتحقق الحي قبل الموافقة. الموافقات لا تفعّل callbacks، ولا تزال Plugin Commands وHook commands غير تنفيذية.
 - Agent progress UI وArtifact Ledger integration لم يكتملَا.
@@ -128,9 +146,9 @@
 
 ## حالة الفروع
 
-- خط العمل الحالي هو `main` ورأسه `7a4d00da53470c05af663b3138ea985706f22b69`.
-- `phase-14c5-mrtr-subscriptions` متأخر 77 commit ولا يحتوي commits فريدة مقارنة بـmain عند `5ed0c395`.
-- `phase-14f1-structured-agent-handoff` متأخر 33 commit ولا يحتوي commits فريدة مقارنة بـmain عند `5ed0c395`.
+- خط العمل الحالي هو `main` ورأسه `2ab442738af2eb7071097c965e9a84f0ac5ad492`.
+- `phase-14c5-mrtr-subscriptions` متأخر 90 commit عن main، ومتقدم صفر؛ لا يحتوي commits فريدة.
+- `phase-14f1-structured-agent-handoff` متأخر 46 commit عن main، ومتقدم صفر؛ لا يحتوي commits فريدة.
 - لا توجد Pull Requests مفتوحة. لم يُنشأ فرع جديد ولم تُحرّك أو تُحذف الفروع القديمة.
 
 ## وثائق المرجع الحالية

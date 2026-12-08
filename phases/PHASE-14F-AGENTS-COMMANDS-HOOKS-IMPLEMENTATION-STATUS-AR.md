@@ -1,6 +1,27 @@
 # Phase 14F — Agents, Commands, Hooks & Multi-Agent Orchestration
 
-## الحالة المرجعية بعد CI #276 — 6 ديسمبر 2026
+## الحالة المرجعية بعد CI #281 — 7 ديسمبر 2026
+
+**الحالة:** Phase 14F نشطة وغير مقبولة نهائياً. اجتاز CI #281 الالتزام `2ab442738af2eb7071097c965e9a84f0ac5ad492` بنجاح، واجتازت بوابة Phase 14F **76 اختباراً عبر 11 ملفاً**. الوظيفتان الرئيسيتان وكل الخطوات المنفذة انتهت بنجاح.
+
+- نجح Flutter Analyze وAndroid JVM/Robolectric (`BUILD SUCCESSFUL in 5m 13s`) وPhase 13P Emulator E2E وبناء ARM64 ورفع التقرير والسجلات.
+- نجح الاختبار `Agent Handoff result survives ToolCall persistence and database reload`. ثبت حفظ ToolCall/Envelope وإعادة تحميله من SQLite؛ لا نعيد هذا الاختبار بلا تغيير يمس العقد.
+- #279 فشل عند nullable String واحدة في `chat_message_widget.dart`، وعولجت في `594803c1`.
+- #280 فشل في اختبارَي بطاقة Handoff، وعولجا في `2ab4427`.
+- التفاصيل في [تقرير CI #278–#281](CI-278-281-VERIFICATION-AND-PHASE-14F-STATUS-2026-12-07-AR.md).
+
+### المتبقي لقبول 14F بعد CI #281
+
+1. تنفيذ Plugin Commands عبر مسار المحادثة وAgent/Tool Registry مع التحقق من Plugin enabled وsource digest والموافقة اليدوية؛ `allowed-tools` تبقى metadata ولا تمنح grants.
+2. إكمال Hook command runtime آمن؛ فهرس Manifest والموافقات الدائمة الحالية inert ولا تنشئ callbacks.
+3. ربط مراجع Handoff بمصدر Artifact Ledger فعلي والتحقق من وجود كل Artifact وبصمته.
+4. توصيل Agent progress والجولات واستدعاءات الأدوات بواجهة المحادثة دون تسريب المهمة أو الملفات أو الأسرار.
+5. اختبارات ToolHandler تكاملية لتغيير/تعطيل Plugin أثناء الموافقة، وفشل/إلغاء Hook، ورفض privilege escalation وعدم تجاوز Parent Gateway.
+6. بوابة قبول نهائية بعد استكمال البنود ثم قرار صريح بقبول 14F.
+
+لا يُعاد تنفيذ AgentExecutor أو Hook Registry/approval tests التي اجتازت #281. لا يبدأ 14G قبل الإغلاق الرسمي لهذه القائمة.
+
+## سجل تاريخي — الحالة المرجعية بعد CI #276، 6 ديسمبر 2026
 
 **الحالة:** Phase 14F نشطة وغير مقبولة نهائياً. اجتاز CI #276 الالتزام `c6749d91a234af093e8854e0f71a6e9bb32f2c95` بنجاح. نجحت بوابات Flutter Analyze وPhase 14F وAndroid JVM/Robolectric وPhase 13P Emulator وبناء ARM64 ووظيفة التقرير. تفاصيل التشغيل في [CI #276](https://github.com/m5ham3ds/KELIVO/actions/runs/47599089383).
 
@@ -146,9 +167,12 @@
 6. ربط Artifact references بمصدر Artifact Ledger الفعلي بدلاً من إبقائها قائمة مراجع فارغة.
 7. إعادة تشغيل CI المتخصص ثم مراجعة APK/ABI/metadata قبل قرار القبول.
 
-## 7. قرار التسلسل
+## 7. قرار التسلسل بعد CI #281
 
-- Phase 14F ما زالت مفتوحة.
-- لا يبدأ Phase 14G قبل إغلاق جميع بنود 14F وبوابات القبول المذكورة في الخطة.
-- العمل التالي يبقى على main فقط؛ لا تنشئ فرعاً أو فرع اختبار.
-- لم أضف ملفات اختبارات أو أغير كود التطبيق في مزامنة الوثائق هذه.
+- Phase 14F ما زالت مفتوحة وغير مقبولة نهائياً.
+- Handoff ToolCall persistence وإعادة تحميله اجتازا اختبار SQLite في #281؛ لا تُعد هذه الخطوة من البداية.
+- الخطوة الوظيفية التالية هي تنفيذ Plugin Command runtime فوق ToolHandler/Parent Tool Registry الحالي، بعد تثبيت عقد الموافقة والتحقق من enabled state/source digest، لا عبر تشغيل Markdown كنص shell.
+- بعد ذلك يُستكمل Hook callback runtime المقيد، ثم Artifact Ledger وAgent progress واختبارات الصلاحيات الشاملة.
+- لا يبدأ Phase 14G قبل استكمال شروط قبول 14F.
+- العمل على `main` فقط؛ لا فرع جديد ولا فرع اختبار.
+- مانع توقيع APK والتحديث فوق النسخة المثبتة مستقل عن قبول 14F وما زال مفتوحاً.
