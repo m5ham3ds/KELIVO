@@ -16,6 +16,7 @@ import 'package:Kelivo/core/models/environment_variable.dart';
 import 'package:Kelivo/core/providers/environment_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
+import 'package:Kelivo/core/services/extensions/plugin_command_runtime.dart';
 import 'package:Kelivo/core/services/logging/context_logger.dart';
 import 'package:Kelivo/core/services/workspace/workspace_paths.dart';
 import 'package:Kelivo/core/services/workspace/workspace_runtime.dart';
@@ -78,6 +79,7 @@ class _PackedGenerationService extends MessageGenerationService {
     bool syncWorkspaceAttachments = true,
     bool persistWorldBookActivation = true,
     void Function(int before, int after)? onWorldBookActivationPersisted,
+    PluginCommandPrompt? pluginCommand,
   }) async => packed;
 }
 

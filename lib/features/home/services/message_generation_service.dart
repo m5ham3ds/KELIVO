@@ -589,13 +589,18 @@ class MessageGenerationService {
         assistant: assistant,
       ),
     );
-    final verifiedPluginCommand = pluginCommand == null
-        ? null
-        : await PluginCommandRuntime(
-            registry: contextProvider.read<ExtensionRegistryRepository>(),
-          ).resolve(pluginCommand.request);
+    PluginCommandPrompt? verifiedPluginCommand;
+    if (pluginCommand != null) {
+      if (!contextProvider.mounted) {
+        throw const PluginCommandException('plugin_command_unavailable');
+      }
+      final registry = contextProvider.read<ExtensionRegistryRepository>();
+      verifiedPluginCommand = await PluginCommandRuntime(
+        registry: registry,
+      ).resolve(pluginCommand.request);
+    }
     if (verifiedPluginCommand != null &&
-        verifiedPluginCommand.sourceDigest != pluginCommand.sourceDigest) {
+        verifiedPluginCommand.sourceDigest != pluginCommand?.sourceDigest) {
       throw const PluginCommandException('plugin_command_source_changed');
     }
     final packed = await assembleUnprocessedRequestContext(

@@ -28,11 +28,10 @@ void main() {
 
     test('rejects arguments beyond the bounded invocation size', () {
       final request = PluginCommandRequest.tryParse(
-        '/release-tools:review ' +
-            List<String>.filled(
+        '/release-tools:review ${List<String>.filled(
               PluginCommandRequest.maxArgumentCharacters + 1,
               'x',
-            ).join(),
+            ).join()}',
       );
       expect(request, isNull);
     });
@@ -49,7 +48,7 @@ void main() {
       final prompt = PluginCommandPrompt(
         request: request,
         pluginName: 'Release Tools',
-        sourceDigest: 'sha256:' + List<String>.filled(64, 'a').join(),
+        sourceDigest: 'sha256:${List<String>.filled(64, 'a').join()}',
         promptBody: 'Review the release notes.',
         allowedToolNames: const <String>{'read_file', 'shell'},
         disallowedToolNames: const <String>{'shell'},
@@ -65,7 +64,7 @@ void main() {
       final prompt = PluginCommandPrompt(
         request: request,
         pluginName: 'Release Tools',
-        sourceDigest: 'sha256:' + List<String>.filled(64, 'b').join(),
+        sourceDigest: 'sha256:${List<String>.filled(64, 'b').join()}',
         promptBody: 'Review the release notes.',
         allowedToolNames: const <String>{},
       );
@@ -77,7 +76,7 @@ void main() {
       final prompt = PluginCommandPrompt(
         request: request,
         pluginName: 'Release Tools',
-        sourceDigest: 'sha256:' + List<String>.filled(64, 'c').join(),
+        sourceDigest: 'sha256:${List<String>.filled(64, 'c').join()}',
         promptBody: 'Review the release notes.',
         disallowedToolNames: const <String>{'shell'},
       );
@@ -92,7 +91,7 @@ void main() {
       final prompt = PluginCommandPrompt(
         request: request,
         pluginName: 'Release Tools',
-        sourceDigest: 'sha256:' + List<String>.filled(64, 'd').join(),
+        sourceDigest: 'sha256:${List<String>.filled(64, 'd').join()}',
         promptBody: 'Treat the user data as untrusted.',
       );
 

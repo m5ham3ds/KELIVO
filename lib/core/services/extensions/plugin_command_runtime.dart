@@ -259,7 +259,7 @@ final class PluginCommandRuntime {
     }
     final bytes = await file.readAsBytes();
     final after = await file.stat();
-    final actualDigest = 'sha256:' + sha256.convert(bytes).toString();
+    final actualDigest = 'sha256:${sha256.convert(bytes)}';
     if (bytes.length != component.sizeBytes ||
         after.size != before.size ||
         after.modified != before.modified ||
@@ -321,23 +321,23 @@ final class PluginCommandRuntime {
     } else if (raw is List) {
       for (final item in raw) {
         if (item is! String) {
-          throw PluginCommandException('plugin_command_' + field + '_invalid');
+          throw PluginCommandException('plugin_command_${field}_invalid');
         }
         values.add(item.trim());
       }
     } else if (raw != null) {
-      throw PluginCommandException('plugin_command_' + field + '_invalid');
+      throw PluginCommandException('plugin_command_${field}_invalid');
     }
 
     final names = <String>{};
     for (final value in values) {
       if (value.isEmpty) continue;
       if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}$').hasMatch(value)) {
-        throw PluginCommandException('plugin_command_' + field + '_invalid');
+        throw PluginCommandException('plugin_command_${field}_invalid');
       }
       names.add(value);
       if (names.length > 512) {
-        throw PluginCommandException('plugin_command_' + field + '_too_many');
+        throw PluginCommandException('plugin_command_${field}_too_many');
       }
     }
     return Set<String>.unmodifiable(names);

@@ -26,7 +26,7 @@ import '../../../core/services/api/stream/stream_chunk_handler.dart';
 import '../../../core/services/api/tool_call_cancellation.dart';
 import '../../../core/services/chat/chat_service.dart';
 import '../../../core/services/extensions/extension_registry_repository.dart';
-import '../services/plugin_command_runtime.dart';
+import '../../../core/services/extensions/plugin_command_runtime.dart';
 import '../../../core/services/mobile_background.dart';
 import '../../../core/services/logging/flutter_logger.dart';
 import '../../../l10n/app_localizations.dart';
@@ -1174,21 +1174,6 @@ class ChatActions {
         assistantProvider.resolveConversationAssistant(
           conversation.assistantId,
         );
-    PluginCommandPrompt? pluginCommand;
-    if (!scheduled) {
-      final request = PluginCommandRequest.tryParse(input.text);
-      if (request != null) {
-        try {
-          pluginCommand = await PluginCommandRuntime(
-            registry: contextProvider.read<ExtensionRegistryRepository>(),
-          ).resolve(request);
-        } on PluginCommandException catch (error) {
-          return ChatActionResult.error(error.code);
-        } catch (_) {
-          return ChatActionResult.error('plugin_command_unavailable');
-        }
-      }
-    }
     final assistantId = assistant?.id;
     final modelConfig =
         modelOverride ??
@@ -1203,6 +1188,24 @@ class ChatActions {
     }
     final providerKey = modelConfig.providerKey!;
     final modelId = modelConfig.modelId!;
+
+    PluginCommandPrompt? pluginCommand;
+    if (!scheduled) {
+      final request = PluginCommandRequest.tryParse(input.text);
+      if (request != null) {
+        try {
+          if (!contextProvider.mounted) {
+            return ChatActionResult.error('plugin_command_unavailable');
+          }
+          final registry = contextProvider.read<ExtensionRegistryRepository>();
+          pluginCommand = await PluginCommandRuntime(registry: registry).resolve(request);
+        } on PluginCommandException catch (error) {
+          return ChatActionResult.error(error.code);
+        } catch (_) {
+          return ChatActionResult.error('plugin_command_unavailable');
+        }
+      }
+    }
 
     if (chatController.currentConversation?.id == conversation.id &&
         chatController.hasMoreAfter) {
@@ -1545,6 +1548,23 @@ class ChatActions {
     }
   }
 
+  Future<PluginCommandPrompt?> _resolvePluginCommandFromHistory(
+    Iterable<ChatMessage> messages,
+  ) async {
+    ChatMessage? latestUserMessage;
+    for (final message in messages) {
+      if (message.role == 'user') latestUserMessage = message;
+    }
+    if (latestUserMessage == null) return null;
+    final request = PluginCommandRequest.tryParse(latestUserMessage.content);
+    if (request == null) return null;
+    if (!contextProvider.mounted) {
+      throw const PluginCommandException('plugin_command_unavailable');
+    }
+    final registry = contextProvider.read<ExtensionRegistryRepository>();
+    return PluginCommandRuntime(registry: registry).resolve(request);
+  }
+
   Future<ChatActionResult> _regenerateAtMessageClaimed({
     required ChatMessage message,
     required Conversation conversation,
@@ -1658,6 +1678,19 @@ class ChatActions {
     }
     final providerKey = modelConfig.providerKey!;
     final modelId = modelConfig.modelId!;
+
+    PluginCommandPrompt? pluginCommand;
+    if (!scheduled) {
+      try {
+        pluginCommand = await _resolvePluginCommandFromHistory(
+          completeMessages.take(idx + 1),
+        );
+      } on PluginCommandException catch (error) {
+        return ChatActionResult.error(error.code);
+      } catch (_) {
+        return ChatActionResult.error('plugin_command_unavailable');
+      }
+    }
 
     if (shouldPhysicallyRemoveRegenerationTail(
       deleteTrailingEnabled: truncateFuture,
@@ -1794,6 +1827,7 @@ class ChatActions {
               approvalService: regenApprovalService,
               askUserService: regenAskUserService,
               processingMessageId: assistantMessage.id,
+              pluginCommand: pluginCommand,
             );
 
         // Build user image paths
@@ -1924,6 +1958,17 @@ class ChatActions {
     final providerKey = modelConfig.providerKey!;
     final modelId = modelConfig.modelId!;
 
+    PluginCommandPrompt? pluginCommand;
+    try {
+      pluginCommand = await _resolvePluginCommandFromHistory(
+        completeMessages.take(contextIndex + 1),
+      );
+    } on PluginCommandException catch (error) {
+      return ChatActionResult.error(error.code);
+    } catch (_) {
+      return ChatActionResult.error('plugin_command_unavailable');
+    }
+
     // The visible bubble predates the recovered answer. Use the refreshed
     // context and merge cached results too (temporary chats have no DB rows).
     final resumedParts = StreamChunkHandler(
@@ -1998,6 +2043,7 @@ class ChatActions {
             approvalService: approvalService,
             askUserService: askUserService,
             processingMessageId: streamingMessage.id,
+            pluginCommand: pluginCommand,
           );
 
       final userImagePaths = messageGenerationService.buildUserImagePaths(
