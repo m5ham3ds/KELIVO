@@ -13,7 +13,9 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 class WorkspacePlugin(private val context: Context) {
     private var attachedActivity: Activity? = null
@@ -49,6 +51,7 @@ class WorkspacePlugin(private val context: Context) {
     private val directories = WorkspaceDirectoryAccess(context)
     private var externalMounts = emptyList<BindMount>()
     private var environmentBusy = false
+    private val activeRootfsExtractions = ConcurrentHashMap<String, AtomicBoolean>()
 
     fun configure(messenger: BinaryMessenger) {
         EventChannel(messenger, EVENT_CHANNEL_NAME).setStreamHandler(events)
@@ -123,7 +126,27 @@ class WorkspacePlugin(private val context: Context) {
                         if (sessionId.isNotEmpty()) ptySessions.close(sessionId)
                         result.success(null)
                     }
-                    "extractRootfs" -> runAsync(result) { extractRootfs(asMap(call.arguments)) }
+                    "extractRootfs" -> {
+                        val args = asMap(call.arguments)
+                        val operationId = requiredString(args, "operationId")
+                        val cancellation = AtomicBoolean(false)
+                        require(activeRootfsExtractions.putIfAbsent(operationId, cancellation) == null) {
+                            "rootfs extraction operation already exists"
+                        }
+                        runAsync(result) {
+                            try {
+                                extractRootfs(args, cancellation)
+                            } finally {
+                                activeRootfsExtractions.remove(operationId, cancellation)
+                            }
+                        }
+                    }
+                    "cancelRootfsExtract" -> {
+                        val operationId = asMap(call.arguments)["operationId"]?.toString().orEmpty()
+                        val cancellation = activeRootfsExtractions[operationId]
+                        if (cancellation != null) cancellation.set(true)
+                        result.success(cancellation != null)
+                    }
                     "deleteEnvironmentDirectory" -> {
                         require(environmentBusy) { "environment must be stopped before cleanup" }
                         runAsync(result, "cleanup_failed") {
@@ -248,7 +271,7 @@ class WorkspacePlugin(private val context: Context) {
         )
     }
 
-    private fun extractRootfs(args: Map<*, *>): Map<String, Any> {
+    private fun extractRootfs(args: Map<*, *>, cancellation: AtomicBoolean): Map<String, Any> {
         val destDir = requiredString(args, "destDir")
         val format = requiredString(args, "format")
         var lastEmit = 0L
@@ -256,19 +279,18 @@ class WorkspacePlugin(private val context: Context) {
             archive = File(requiredString(args, "archivePath")),
             destDir = File(destDir),
             format = format,
+            isCancelled = { cancellation.get() },
         ) { entries, bytes, currentEntry ->
             val now = System.currentTimeMillis()
             if (now - lastEmit < 200L && currentEntry.isNotEmpty()) return@extract
             lastEmit = now
-            events.emit(
-                hashMapOf(
-                    "type" to "extract",
-                    "destDir" to destDir,
-                    "entries" to entries,
-                    "bytes" to bytes,
-                    "currentEntry" to currentEntry,
-                ),
-            )
+            events.emit(hashMapOf(
+                "type" to "extract",
+                "destDir" to destDir,
+                "entries" to entries,
+                "bytes" to bytes,
+                "currentEntry" to currentEntry,
+            ))
         }
         return mapOf("ok" to true)
     }

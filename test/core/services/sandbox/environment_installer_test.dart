@@ -350,6 +350,38 @@ void main() {
     expect(env.state.errorMessage, EnvironmentError.insufficientDisk);
   });
 
+  test('cancel during rootfs extraction preserves the previous system image', () async {
+    final initialInstaller = buildInstaller(servingTarball());
+    await initialInstaller.install();
+    final previousMarker = await File(
+      p.join(initialInstaller.rootfsDir.path, kKelivoVersionFile),
+    ).readAsString();
+
+    workspace.extractGate = Completer<void>();
+    workspace.extractStarted = Completer<void>();
+    workspace.extractCancelled = false;
+    final installer = buildInstaller(servingTarball());
+    final installation = installer.install();
+    await workspace.extractStarted!.future.timeout(const Duration(seconds: 2));
+
+    expect(installer.canCancel, isTrue);
+    await installer.cancel();
+    expect(installer.isCancelling, isTrue);
+    await installation;
+
+    expect(workspace.extractCancelled, isTrue);
+    expect(installer.isInstalling, isFalse);
+    expect(installer.isCancelling, isFalse);
+    expect(installer.canCancel, isFalse);
+    expect(env.state.phase, EnvironmentPhase.ready);
+    expect(env.state.errorMessage, EnvironmentError.cancelled);
+    expect(
+      await File(p.join(installer.rootfsDir.path, kKelivoVersionFile)).readAsString(),
+      previousMarker,
+    );
+    expect(await installer.stagingRootfsDir.exists(), isFalse);
+  });
+
   test('cancel mid-download', () async {
     workspace.freeBytes = 8 * 1024 * 1024 * 1024;
     final started = Completer<void>();
@@ -968,6 +1000,10 @@ class _WorkspaceHarness {
   Future<void> Function(String path)? deleteDirectory;
   bool rejectKeepScreenOn = false;
   bool rejectStop = false;
+  Completer<void>? extractGate;
+  Completer<void>? extractStarted;
+  String? extractOperationId;
+  bool extractCancelled = false;
 
   void install() {
     final messenger =
@@ -1011,11 +1047,19 @@ class _WorkspaceHarness {
           return null;
         case 'extractRootfs':
           if (rejectExtract) throw PlatformException(code: 'extract_failed');
+          final extractArgs = Map<String, Object?>.from(call.arguments as Map);
+          extractOperationId = extractArgs['operationId'] as String?;
+          if (extractStarted != null && !extractStarted!.isCompleted) {
+            extractStarted!.complete();
+          }
+          final gate = extractGate;
+          if (gate != null) await gate.future;
+          if (extractCancelled) throw PlatformException(code: 'cancelled');
           extractedBytes = await File(
-            (call.arguments as Map)['archivePath'] as String,
+            extractArgs['archivePath'] as String,
           ).readAsBytes();
-          extractedFormat = (call.arguments as Map)['format'] as String;
-          final dest = (call.arguments as Map)['destDir'] as String;
+          extractedFormat = extractArgs['format'] as String;
+          final dest = extractArgs['destDir'] as String;
           await Directory(dest).create(recursive: true);
           if (versionLinkTarget != null) {
             await Link(
@@ -1030,6 +1074,13 @@ class _WorkspaceHarness {
             'currentEntry': '.',
           });
           return <String, Object?>{'ok': true};
+        case 'cancelRootfsExtract':
+          final operationId = (call.arguments as Map)['operationId'] as String;
+          if (operationId != extractOperationId) return false;
+          extractCancelled = true;
+          final gate = extractGate;
+          if (gate != null && !gate.isCompleted) gate.complete();
+          return true;
         case 'inspectRootfs':
           if (rejectImage) throw PlatformException(code: 'invalid_rootfs');
           return rootfsInfo;

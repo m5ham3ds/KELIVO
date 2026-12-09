@@ -291,6 +291,8 @@ class _EnvironmentPaneState extends State<EnvironmentPane> {
   Future<void> _cancel() async {
     final manager = context.read<EnvironmentManager?>();
     if (manager == null) return;
+    final confirmed = await confirmEnvironmentCancel(context);
+    if (!confirmed || !mounted) return;
     await manager.cancel();
   }
 
@@ -459,8 +461,9 @@ class _EnvironmentPaneState extends State<EnvironmentPane> {
         diskUsageTimedOut: _diskUsageTimedOut,
         rootfsPath: _rootfsPath,
         busy: busy,
+        isCancelling: manager is EnvironmentInstaller && manager.isCancelling,
         onInstall: () => unawaited(_install()),
-        onCancel: () => unawaited(_cancel()),
+        onCancel: manager == null ? null : () => unawaited(_cancel()),
         onRetry: () => unawaited(_install()),
         onCopyPath: _rootfsPath == null
             ? null
@@ -630,6 +633,7 @@ class _StatusCard extends StatelessWidget {
     this.rootfsPath,
     this.desktopNative = false,
     this.busy = false,
+    this.isCancelling = false,
     this.onInstall,
     this.onCancel,
     this.onRetry,
@@ -641,6 +645,7 @@ class _StatusCard extends StatelessWidget {
   final String? rootfsPath;
   final bool desktopNative;
   final bool busy;
+  final bool isCancelling;
   final VoidCallback? onInstall;
   final VoidCallback? onCancel;
   final VoidCallback? onRetry;
@@ -706,7 +711,7 @@ class _StatusCard extends StatelessWidget {
             ] else if (state.phase == EnvironmentPhase.notInstalled)
               _NotInstalledBody(busy: busy, onInstall: onInstall)
             else if (installing)
-              _InstallingBody(state: state, onCancel: onCancel)
+              _InstallingBody(state: state, onCancel: onCancel, isCancelling: isCancelling)
             else if (state.phase == EnvironmentPhase.error)
               _ErrorBody(state: state, busy: busy, onRetry: onRetry)
             else if (state.phase == EnvironmentPhase.needsRestart)
@@ -883,10 +888,15 @@ class _NotInstalledBody extends StatelessWidget {
 }
 
 class _InstallingBody extends StatelessWidget {
-  const _InstallingBody({required this.state, required this.onCancel});
+  const _InstallingBody({
+    required this.state,
+    required this.onCancel,
+    required this.isCancelling,
+  });
 
   final EnvironmentState state;
   final VoidCallback? onCancel;
+  final bool isCancelling;
 
   @override
   Widget build(BuildContext context) {
@@ -917,8 +927,17 @@ class _InstallingBody extends StatelessWidget {
               color: cs.onSurface.withValues(alpha: 0.6),
             ),
           ),
-          if (state.phase == EnvironmentPhase.downloading &&
-              onCancel != null) ...[
+          if (isCancelling) ...[
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                const SizedBox(width: 10),
+                Text(l10n.workspaceEnvCancelling),
+              ],
+            ),
+          ] else if (onCancel != null) ...[
             const SizedBox(height: 12),
             KeyedSubtree(
               key: EnvironmentPane.cancelKey,

@@ -148,15 +148,22 @@ class WorkspaceChannel {
   }
 
   Future<void> extractRootfs({
+    required String operationId,
     required String archivePath,
     required String destDir,
     String format = 'tar.gz',
   }) async {
     await _invoke('extractRootfs', {
+      'operationId': operationId,
       'archivePath': archivePath,
       'destDir': destDir,
       'format': format,
     });
+  }
+
+  Future<bool> cancelRootfsExtract(String operationId) async {
+    if (operationId.trim().isEmpty) return false;
+    return await _invoke('cancelRootfsExtract', {'operationId': operationId}) == true;
   }
 
   Future<Map<String, Object?>> inspectRootfs(String path, String arch) async =>

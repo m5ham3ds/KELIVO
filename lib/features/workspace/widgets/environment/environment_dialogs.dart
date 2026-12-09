@@ -21,6 +21,8 @@ import 'package:provider/provider.dart';
 abstract final class EnvironmentDialogKeys {
   static const resetConfirm = ValueKey<String>('workspace-env-reset-confirm');
   static const resetCancel = ValueKey<String>('workspace-env-reset-cancel');
+  static const cancelConfirm = ValueKey<String>('workspace-env-cancel-confirm');
+  static const cancelDismiss = ValueKey<String>('workspace-env-cancel-dismiss');
 }
 
 Future<bool> confirmEnvironmentReset(BuildContext context) async {
@@ -71,6 +73,54 @@ Future<bool> confirmEnvironmentReset(BuildContext context) async {
     ),
   );
   return ok == true;
+}
+
+Future<bool> confirmEnvironmentCancel(BuildContext context) async {
+  final l10n = AppLocalizations.of(context)!;
+  final cs = Theme.of(context).colorScheme;
+  final confirmed = await showAppDialog<bool>(
+    context,
+    maxWidth: 420,
+    child: Builder(
+      builder: (dialogContext) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l10n.workspaceEnvCancelConfirmTitle,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: AppFontWeights.emphasis,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              l10n.workspaceEnvCancelConfirmMessage,
+              style: const TextStyle(fontSize: 14, height: 1.4),
+            ),
+            const SizedBox(height: 16),
+            IosTileButton(
+              key: EnvironmentDialogKeys.cancelConfirm,
+              icon: Lucide.X,
+              label: l10n.workspaceEnvCancelOperation,
+              backgroundColor: cs.error,
+              onTap: () => Navigator.of(dialogContext).pop(true),
+            ),
+            const SizedBox(height: 8),
+            IosTileButton(
+              key: EnvironmentDialogKeys.cancelDismiss,
+              icon: Lucide.X,
+              label: l10n.workspaceEnvCancel,
+              onTap: () => Navigator.of(dialogContext).pop(false),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  return confirmed == true;
 }
 
 Future<void> openMirrorPage(

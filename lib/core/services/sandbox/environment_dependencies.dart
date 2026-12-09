@@ -108,7 +108,8 @@ class EnvironmentDependencies extends ChangeNotifier {
   EnvironmentDependency? lastInstalled;
   EnvironmentDependency? lastAttempt;
   DependencyFailure? failure;
-  bool get canCancel => busy && !_packageTransactionCompleted;
+  bool get canCancel => busy && !_packageTransactionCompleted && !_cancelled;
+  bool get isCancelling => busy && _cancelled && !_packageTransactionCompleted;
   bool get isVerifyingInstalledPackages => busy && _packageTransactionCompleted;
   String get log => utf8.decode(_output, allowMalformed: true);
   DependencyStatus status(EnvironmentDependency dependency) =>
@@ -587,6 +588,7 @@ echo "Browser renderer installed and Chromium smoke test passed."
   Future<void> cancel() async {
     if (!canCancel) return;
     _cancelled = true;
+    notifyListeners();
     _mirrorCancel?.cancel();
     final id = _runId;
     if (id != null) await runtime.cancel(id);

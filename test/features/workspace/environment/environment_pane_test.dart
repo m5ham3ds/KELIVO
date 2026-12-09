@@ -205,8 +205,26 @@ void main() {
         findsOneWidget,
       );
       await tester.tap(find.byKey(EnvironmentPane.cancelKey));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.byKey(EnvironmentDialogKeys.cancelConfirm), findsOneWidget);
+      expect(harness.manager.cancelCalls, 0);
+      await tester.tap(find.byKey(EnvironmentDialogKeys.cancelConfirm));
+      await tester.pumpAndSettle();
       expect(harness.manager.cancelCalls, 1);
+    });
+  });
+
+  testWidgets('extracting phase keeps cancellation available', (tester) async {
+    await withPlatform(TargetPlatform.android, () async {
+      final harness = await createHarness(
+        tester,
+        state: const EnvironmentState(
+          phase: EnvironmentPhase.extracting,
+          progress: 0.7,
+        ),
+      );
+      await pumpPane(tester, harness);
+      expect(find.byKey(EnvironmentPane.cancelKey), findsOneWidget);
     });
   });
 

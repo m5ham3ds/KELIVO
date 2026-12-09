@@ -98,6 +98,16 @@ class MediaToolsPage extends StatelessWidget {
         false;
   }
 
+  Future<void> _confirmAndCancel(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await _confirm(
+      context,
+      l10n.workspaceEnvCancelConfirmTitle,
+      l10n.workspaceEnvCancelConfirmMessage,
+    );
+    if (confirmed && service.canCancel) await service.cancel();
+  }
+
   Future<void> _confirmAndInstall(BuildContext context) async {
     await service.installMediaTools(
       confirm: () => _confirm(
@@ -207,11 +217,13 @@ class MediaToolsPage extends StatelessWidget {
               if (service.busy) ...[
                 const SizedBox(height: 12),
                 const EnvironmentInlineSpinner(radius: 10),
-                if (service.canCancel)
+                if (service.isCancelling)
+                  IosSectionFooter(text: l10n.workspaceEnvCancelling)
+                else if (service.canCancel)
                   IosTileButton(
                     icon: Lucide.X,
                     label: l10n.workspaceEnvCancel,
-                    onTap: () => unawaited(service.cancel()),
+                    onTap: () => unawaited(_confirmAndCancel(context)),
                   )
                 else
                   IosSectionFooter(
@@ -478,11 +490,13 @@ class _EnvironmentDependencyPageState extends State<EnvironmentDependencyPage> {
               if (service.busy) ...[
                 const EnvironmentInlineSpinner(radius: 10),
                 const SizedBox(height: 12),
-                if (service.canCancel)
+                if (service.isCancelling)
+                  IosSectionFooter(text: l10n.workspaceEnvCancelling)
+                else if (service.canCancel)
                   IosTileButton(
                     icon: Lucide.X,
                     label: l10n.workspaceEnvCancel,
-                    onTap: () => unawaited(service.cancel()),
+                    onTap: () => unawaited(_confirmAndCancel(context)),
                   )
                 else
                   IosSectionFooter(

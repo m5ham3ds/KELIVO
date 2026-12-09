@@ -19,6 +19,7 @@ object RootfsExtractor {
         archive: File,
         destDir: File,
         format: String,
+        isCancelled: () -> Boolean = { false },
         onProgress: (entries: Int, bytes: Long, currentEntry: String) -> Unit = { _, _, _ -> },
     ) {
         require(archive.isFile && archive.length() > 0L) {
@@ -40,7 +41,7 @@ object RootfsExtractor {
             }
         }
         input.use { stream ->
-            unpack(stream, root, onProgress)
+            unpack(stream, root, isCancelled, onProgress)
         }
     }
 
@@ -70,9 +71,10 @@ object RootfsExtractor {
     private fun unpack(
         input: InputStream,
         destDir: File,
+        isCancelled: () -> Boolean,
         onProgress: (entries: Int, bytes: Long, currentEntry: String) -> Unit,
     ) {
-        val reader = TarStream(input)
+        val reader = TarStream(input, isCancelled)
         var entries = 0
         var bytes = 0L
         var lastEmit = 0L
@@ -186,7 +188,7 @@ object RootfsExtractor {
         val link: String,
     )
 
-    private class TarStream(private val source: InputStream) {
+    private class TarStream(private val source: InputStream, private val isCancelled: () -> Boolean) {
         private val block = ByteArray(BLOCK)
         private val payload = ByteArray(BUFFER)
 
@@ -195,6 +197,7 @@ object RootfsExtractor {
             nameOverride: String? = null,
             linkOverride: String? = null,
         ): TarEntry? {
+            checkAlive()
             val header = readHeader() ?: return null
             if (header.name.isEmpty() && nameOverride == null && linkOverride == null &&
                 header.kind == TarKind.OTHER && header.size == 0L
@@ -321,6 +324,7 @@ object RootfsExtractor {
         private fun readInto(buffer: ByteArray): Int {
             var offset = 0
             while (offset < buffer.size) {
+                checkAlive()
                 val read = source.read(buffer, offset, buffer.size - offset)
                 if (read < 0) break
                 offset += read
@@ -371,7 +375,7 @@ object RootfsExtractor {
         }
 
         private fun checkAlive() {
-            if (Thread.currentThread().isInterrupted) {
+            if (isCancelled() || Thread.currentThread().isInterrupted) {
                 throw InterruptedException("rootfs extract cancelled")
             }
         }

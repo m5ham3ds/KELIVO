@@ -10,6 +10,7 @@ import 'package:Kelivo/core/services/sandbox/environment_installer.dart';
 import 'package:Kelivo/core/services/sandbox/mirror_speed_test.dart';
 import 'package:Kelivo/core/services/sandbox/rootfs_source.dart';
 import 'package:Kelivo/features/workspace/widgets/environment/environment_chrome.dart';
+import 'package:Kelivo/features/workspace/widgets/environment/environment_dialogs.dart';
 import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/ios_form_text_field.dart';
@@ -112,6 +113,12 @@ class _EnvironmentDownloadPageState extends State<EnvironmentDownloadPage> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<void> _cancelInstall() async {
+    final confirmed = await confirmEnvironmentCancel(context);
+    if (!confirmed || !mounted || !widget.installer.canCancel) return;
+    await widget.installer.cancel();
   }
 
   Future<void> _probe() async {
@@ -239,6 +246,7 @@ class _EnvironmentDownloadPageState extends State<EnvironmentDownloadPage> {
       builder: (context, _) {
         final state = widget.installer.env.state;
         final installing = widget.installer.isInstalling;
+        final cancelling = widget.installer.isCancelling;
         return Scaffold(
       backgroundColor: cs.surface,
       appBar: AppBar(
@@ -361,11 +369,13 @@ class _EnvironmentDownloadPageState extends State<EnvironmentDownloadPage> {
                         children: [
                           Expanded(
                             child: Text(
-                              installing
-                                  ? widget.installer.canCancel
-                                      ? 'Environment installation in progress'
-                                      : 'Finalizing system image installation'
-                                  : 'Environment: ${state.phase.name}',
+                              cancelling
+                                  ? l10n.workspaceEnvCancelling
+                                  : installing
+                                      ? widget.installer.canCancel
+                                          ? 'Environment installation in progress'
+                                          : 'Finalizing system image installation'
+                                      : 'Environment: ${state.phase.name}',
                               style: Theme.of(context).textTheme.titleSmall,
                             ),
                           ),
@@ -403,13 +413,16 @@ class _EnvironmentDownloadPageState extends State<EnvironmentDownloadPage> {
               ],
             ),
           ],
-          if (widget.installer.canCancel) ...[
+          if (cancelling) ...[
+            const SizedBox(height: 10),
+            IosSectionFooter(text: l10n.workspaceEnvCancelling),
+          ] else if (widget.installer.canCancel) ...[
             const SizedBox(height: 10),
             IosTileButton(
               key: const ValueKey('system-image-install-cancel'),
               icon: Lucide.X,
               label: l10n.workspaceEnvCancel,
-              onTap: () => unawaited(widget.installer.cancel()),
+              onTap: () => unawaited(_cancelInstall()),
             ),
           ],
           if (_error != null)

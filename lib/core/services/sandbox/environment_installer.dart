@@ -115,9 +115,12 @@ class EnvironmentInstaller implements EnvironmentManager {
   bool _installActive = false;
   bool _installationCommitted = false;
   String? _backgroundTaskId;
+  String? _extractOperationId;
   bool get isInstalling => _installing;
   bool get canCancel =>
-      _installing && _installActive && !_installationCommitted;
+      _installing && _installActive && !_installationCommitted && !_cancelled;
+  bool get isCancelling =>
+      _installing && _installActive && _cancelled && !_installationCommitted;
   Completer<void>? _abortDownload;
   Completer<void>? _downloadDone;
   StreamSubscription<List<int>>? _downloadSub;
@@ -174,6 +177,7 @@ class EnvironmentInstaller implements EnvironmentManager {
       if (_abortDownload?.isCompleted == false) _abortDownload!.complete();
       _abortDownload = null;
       _downloadDone = null;
+      _extractOperationId = null;
       if (processesStopped && _resolvedEnvDir != null) {
         // Keep resumable downloads, but never retain a half-extracted image.
         try {
@@ -206,10 +210,13 @@ class EnvironmentInstaller implements EnvironmentManager {
   Future<void> cancel() async {
     if (!canCancel) return;
     _cancelled = true;
+    await _setPhase(env.state);
     if (_abortDownload?.isCompleted == false) _abortDownload!.complete();
     if (_downloadDone?.isCompleted == false) _downloadDone!.complete();
     await _downloadSub?.cancel();
     _downloadSub = null;
+    final operationId = _extractOperationId;
+    if (operationId != null) await channel.cancelRootfsExtract(operationId);
   }
 
   @override
@@ -485,16 +492,25 @@ class EnvironmentInstaller implements EnvironmentManager {
         unawaited(_setPhase(env.state.copyWith(bytesDownloaded: bytes)));
       }
     });
+    final extractOperationId =
+        'rootfs-extract-${DateTime.now().microsecondsSinceEpoch}-${identityHashCode(this)}';
+    _extractOperationId = extractOperationId;
     try {
       await channel.extractRootfs(
+        operationId: extractOperationId,
         archivePath: archive.path,
         destDir: staging.path,
         format: format,
       );
     } catch (_) {
+      if (_cancelled) {
+        await _fail(EnvironmentError.cancelled);
+        throw const _InstallStopped();
+      }
       await _fail(EnvironmentError.extractFailed);
       return;
     } finally {
+      if (_extractOperationId == extractOperationId) _extractOperationId = null;
       await extractSub.cancel();
     }
     await _throwIfCancelled();
@@ -511,6 +527,7 @@ class EnvironmentInstaller implements EnvironmentManager {
     final distro = info['distro']! as String;
     final version = local ? info['version']! as String : image.version;
     final codename = info['codename'] as String? ?? '';
+    await _throwIfCancelled();
     await _setPhase(env.state.copyWith(phase: EnvironmentPhase.patching));
     try {
       await channel.patchRootfs(
