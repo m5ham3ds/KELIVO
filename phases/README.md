@@ -1,8 +1,32 @@
 # KELIVO — فهرس المراحل والحالة
 
-هذه الصفحة هي المدخل الحالي لخطة المشروع. الحالة المرجعية على `main` هي Phase 14F، وآخر تحقق كامل هو [CI #281](https://github.com/m5ham3ds/KELIVO/actions/runs/47863867905) على الالتزام `2ab442738af2eb7071097c965e9a84f0ac5ad492` بتاريخ 7 ديسمبر 2026. اجتازت بوابة Phase 14F **76 اختباراً**، بما فيها اختبار حفظ Agent Handoff مع ToolCall وإعادة تحميله من SQLite. Phase 14F ما زالت مفتوحة؛ متطلبات Plugin Commands/Hook runtime وArtifact Ledger وAgent progress وتكامل الصلاحيات ما زالت مطلوبة قبل 14G. راجع [تقرير CI #278–#281](CI-278-281-VERIFICATION-AND-PHASE-14F-STATUS-2026-12-07-AR.md).
+هذه الصفحة هي المدخل الحالي لخطة المشروع. الحالة المرجعية على `main` هي Phase 14F، وآخر تحقق كامل هو [CI #286](https://github.com/m5ham3ds/KELIVO/actions/runs/48206161606) على الالتزام `4a2a026bb84ef6d73cf2c2a18d27bcca154b07e3` بتاريخ 9 ديسمبر 2026. اجتازت بوابة Phase 14F **83 اختباراً عبر 12 ملفاً**؛ Phase 14F ما زالت مفتوحة ولا يبدأ 14G قبل إغلاق Plugin Commands integration وHook callback runtime وArtifact Ledger وAgent progress واختبارات الصلاحيات. راجع [تقرير CI #286](CI-286-VERIFICATION-AND-ENVIRONMENT-CANCELLATION-2026-12-09-AR.md).
 
-## أحدث تحقق ناجح — CI #281، 7 ديسمبر 2026
+## أحدث تحقق ناجح — CI #286، 9 ديسمبر 2026
+
+[CI #286](https://github.com/m5ham3ds/KELIVO/actions/runs/48206161606) اكتمل بنجاح على الالتزام `4a2a026bb84ef6d73cf2c2a18d27bcca154b07e3` في `main`، واجتازت الوظيفتان جميع خطواتهما.
+
+- Flutter Analyze وتكافؤ العربية وتوليد ملفات الترجمة: نجاح.
+- Environment install lifecycle regression: نجاح، بما فيه الإلغاء أثناء استخراج RootFS والاحتفاظ بصورة النظام السابقة وتنظيف staging.
+- Phase 14A و14B و14E و14F descriptor/runtime، Gemini/OAuth، Remote Skills 14C.4، وSkill-owned MCP/STDIO/14D: نجاح.
+- اختبارات الحزم المحلية: نجاح.
+- Android JVM/Robolectric: `BUILD SUCCESSFUL in 5m 17s`.
+- Phase 13P Android Emulator E2E: نجاح.
+- Android ARM64 APK build وABI verification وSHA-256 ورفع Artifact: نجاح.
+- Phase 14F: **83 اختباراً عبر 12 ملفاً** اجتازت في هذا التشغيل. هذا تحقق regression وليس قرار قبول نهائياً للمرحلة.
+
+**APK — CI #286**
+- الاسم: `Kelivo-Android-arm64-v8a-1.3.4+84-release.apk`.
+- الحجم الفعلي: **42,037,063 bytes**.
+- ABI: `arm64-v8a` فقط.
+- SHA-256: `70944d8fd117dbd15527d7b49a1270f3bec46533c0ed5857cecd9e8da0bd580d`.
+- APK Artifact ID: `16238788109`؛ [تنزيل APK](https://github.com/m5ham3ds/KELIVO/actions/runs/48206161606/artifacts/16238788109).
+- Build report Artifact ID: `16240006106`؛ [تقرير البناء](https://github.com/m5ham3ds/KELIVO/actions/runs/48206161606/artifacts/16240006106).
+- Raw diagnostics Artifact ID: `16239677475`؛ [السجلات الخام](https://github.com/m5ham3ds/KELIVO/actions/runs/48206161606/artifacts/16239677475).
+
+**حدود القبول:** CI #286 يثبت نجاح اختبار المحاكي وRobolectric، لكنه لا يثبت تجربة الإلغاء أو الاستمرار بعد إزالة التطبيق من Recents أو Force Stop على هاتف فعلي. يبقى هذا الاختبار مطلوباً لإغلاق قبول الجهاز في Phase 13R. كما أن شهادة توقيع APK الثابتة ومشكلة التحديث فوق نسخة مثبتة تبقيان مانع إصدار مستقلاً. Phase 14F ما زالت مفتوحة؛ لا تبدأ 14G قبل قبولها.
+
+## سجل تاريخي — CI #281، 7 ديسمبر 2026
 
 [CI #281](https://github.com/m5ham3ds/KELIVO/actions/runs/47863867905) اكتمل بنجاح على `main` عند الالتزام `2ab442738af2eb7071097c965e9a84f0ac5ad492`.
 

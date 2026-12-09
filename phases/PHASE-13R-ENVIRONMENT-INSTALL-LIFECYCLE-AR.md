@@ -1,7 +1,19 @@
 # PHASE 13R — موثوقية دورة تثبيت Environment Image وPresets وMedia tools
 
 **الفرع:** main فقط؛ لا تُنشأ فروع اختبار موازية.
-**الحالة المحدثة — 30 نوفمبر 2026:** اجتازت اختبارات Environment install lifecycle في CI #208 وأعيدت بنجاح في CI #241، مع Flutter Analyze وAndroid JVM/Robolectric وPhase 13P Emulator E2E وبناء APK ARM64 ونشر التقرير. بوابة CI الحالية ناجحة؛ يبقى اختبار الهاتف الفعلي عند مغادرة التطبيق/Recents ومرحلة Stop بعد commit point قبل إغلاق قبول الجهاز.
+**آخر تحقق آلي — CI #286، 9 ديسمبر 2026:** اجتازت اختبارات Environment install lifecycle وFlutter Analyze وAndroid JVM/Robolectric وPhase 13P Emulator E2E وبناء APK ARM64 ورفع التقرير بنجاح على `main` عند `4a2a026bb84ef6d73cf2c2a18d27bcca154b07e3`. أضاف الإصلاح إلغاءً أصلياً لاستخراج RootFS مرتبطاً بمعرّف العملية، ويوقف فاحص TAR العمل داخل معالجة الأرشيف عند وصول إشارة الإلغاء. أصبح زر الإلغاء متاحاً في جميع المراحل القابلة للإلغاء، مع حوار تأكيد وحالة انتظار، وتُحفظ صورة RootFS السابقة حتى نقطة الاستبدال الذري. يبقى اختبار الهاتف الفعلي عند مغادرة التطبيق/Recents وForce Stop مطلوباً قبل قبول الجهاز.
+
+
+## امتداد إلغاء استخراج RootFS — CI #286
+
+- كشف التدقيق أن زر الإلغاء كان يوقف تنزيل HTTP فقط؛ أما `extractRootfs` الأصلي فكان يعمل داخل Native `runAsync` بلا cancellation token. لذلك كان يمكن للواجهة أن تعرض تقدماً/إلغاءً دون أن توقف الاستخراج فعلياً.
+- أضيف `operationId` فريد لكل عملية استخراج، وسجل Native للعملية النشطة مع `AtomicBoolean` مستقل. يسمح `cancelRootfsExtract` بطلب إلغاء العملية المقابلة فقط، ويزيل التسجيل في `finally`.
+- يمرر `RootfsExtractor` دالة `isCancelled` إلى قارئ TAR، وتُفحص أثناء قراءة ومعالجة الأرشيف، وليس بين الملفات فقط. رُبط ذلك بـ`EnvironmentInstaller.cancel()`.
+- يعرض Environment الآن تأكيداً قبل الإلغاء، وحالة `Cancelling` حتى رجوع العملية والتنظيف. زر الإلغاء يظهر أثناء التنزيل والاستخراج والترقيع قبل commit؛ ويبقى معطلاً بعد نقطة commit أو نجاح تثبيت الحزم وقبل التحقق النهائي.
+- اختبار Flutter لدورة Environment واختبار Android JVM/Robolectric اجتازا في CI #286، وكذلك Android Emulator E2E. أضيف اختبار Native مخصص يتحقق من فحص الإلغاء أثناء payload كبير.
+- [CI #286](https://github.com/m5ham3ds/KELIVO/actions/runs/48206161606) — APK Artifact `16238788109`، Build report `16240006106`.
+
+**حدود الاختبار:** هذه نتائج CI ومحاكي Android، وليست اختبار Force Stop على هاتف فعلي. لا تدعي الخدمة إعادة إحياء عملية Dart/HTTP حية بعد قتل التطبيق أو إعادة تشغيل الجهاز.
 
 ## الهدف
 

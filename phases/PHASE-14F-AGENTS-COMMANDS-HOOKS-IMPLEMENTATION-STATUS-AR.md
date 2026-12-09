@@ -1,6 +1,17 @@
 # Phase 14F — Agents, Commands, Hooks & Multi-Agent Orchestration
 
-## الحالة المرجعية بعد CI #281 — 7 ديسمبر 2026
+## الحالة المرجعية بعد CI #286 — 9 ديسمبر 2026
+
+**الحالة:** Phase 14F نشطة وغير مقبولة نهائياً. اجتاز CI #286 على الالتزام `4a2a026bb84ef6d73cf2c2a18d27bcca154b07e3` جميع بوابات الوظيفة الرئيسية والتقرير، بما فيها Flutter Analyze وEnvironment lifecycle وAndroid JVM/Robolectric وPhase 13P Emulator وARM64 build. بوابة 14F اجتازت **83 اختباراً عبر 12 ملفاً**، وتشمل Plugin Command descriptor/runtime slice، AgentExecutor، Handoff، Hook Registry/Manifest lifecycle، ومخزن الموافقات.
+
+- [CI #286](https://github.com/m5ham3ds/KELIVO/actions/runs/48206161606).
+- اجتاز اختبار `Agent Handoff result survives ToolCall persistence and database reload`؛ هذا يثبت ToolCall/Envelope persistence وSQLite reload، ولا يثبت Artifact Ledger.
+- ما زال Plugin Command بحاجة لاختبارات تكامل باستخدام Plugin مثبت فعلياً وملفات Commands وبصماتها، وحالة disabled/mutated Plugin والاستدعاء الكامل من المحادثة.
+- Hook manifest catalog والموافقات ما زالت metadata/fingerprint gates؛ لا تُنشئ callbacks تنفيذية بعد. يلزم Hook callback runtime آمن ومحدود.
+- Artifact Ledger وAgent progress UI واختبارات ToolHandler النهائية ما زالت مطلوبة.
+- لا يبدأ 14G قبل إغلاق هذه البنود وقرار قبول صريح.
+
+## الحالة التاريخية بعد CI #281 — 7 ديسمبر 2026
 
 **الحالة:** Phase 14F نشطة وغير مقبولة نهائياً. اجتاز CI #281 الالتزام `2ab442738af2eb7071097c965e9a84f0ac5ad492` بنجاح، واجتازت بوابة Phase 14F **76 اختباراً عبر 11 ملفاً**. الوظيفتان الرئيسيتان وكل الخطوات المنفذة انتهت بنجاح.
 
