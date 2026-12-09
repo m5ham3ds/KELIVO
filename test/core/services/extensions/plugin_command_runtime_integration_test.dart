@@ -251,8 +251,10 @@ Review the provided release notes and check for missing references.
         installedFile.path,
         followLinks: false,
       );
-      if (type == FileSystemEntityType.link || type == FileSystemEntityType.file) {
-        await FileSystemEntity.delete(installedFile.path);
+      if (type == FileSystemEntityType.link) {
+        await Link(installedFile.path).delete();
+      } else if (type == FileSystemEntityType.file) {
+        await File(installedFile.path).delete();
       }
       if (await externalDirectory.exists()) {
         await externalDirectory.delete(recursive: true);
