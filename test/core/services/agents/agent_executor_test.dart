@@ -114,6 +114,62 @@ void main() {
     },
   );
 
+  test('reports counts-only progress in deterministic execution order', () async {
+    final progress = <AgentExecutionProgress>[];
+    final executor = AgentExecutor(
+      messageStream: ({
+        required config,
+        required modelId,
+        required messages,
+        required requestId,
+        required stream,
+        required maxTokens,
+        required tools,
+        required onToolCall,
+      }) async* {
+        await onToolCall!(
+          'read_file',
+          const <String, dynamic>{'path': 'private-notes.md'},
+          toolCallId: 'progress-read',
+        );
+        yield const TextDelta(id: 'agent-progress-result', text: 'Review complete.');
+        yield const AssistantRoundEnd();
+      },
+    );
+
+    final result = await executor.execute(
+      pluginRoot: pluginRoot,
+      component: component,
+      task: 'Review a private task',
+      config: _providerConfig(),
+      modelId: 'test-model',
+      parentGateway: _gateway(
+        delegate: (name, arguments, {toolCallId}) async => 'private file contents',
+      ),
+      authorize: (_) async => true,
+      onProgress: progress.add,
+    );
+
+    expect(result.text, 'Review complete.');
+    expect(
+      progress.map((event) => event.phase).toList(),
+      <AgentExecutionProgressPhase>[
+        AgentExecutionProgressPhase.started,
+        AgentExecutionProgressPhase.toolCallStarted,
+        AgentExecutionProgressPhase.toolCallCompleted,
+        AgentExecutionProgressPhase.turnCompleted,
+      ],
+    );
+    expect(
+      progress.map((event) => (event.turns, event.toolCalls)).toList(),
+      <(int, int)>[(0, 0), (0, 1), (0, 1), (1, 1)],
+    );
+    for (final event in progress) {
+      expect(event.toString(), isNot(contains('private')));
+      expect(event.toString(), isNot(contains('private-notes.md')));
+    }
+  });
+
   test('dispatches sanitized Agent lifecycle events after approval', () async {
     final lifecycleEvents = <PluginHookContext>[];
     final registry = _enabledLifecycleHooks(component, lifecycleEvents);

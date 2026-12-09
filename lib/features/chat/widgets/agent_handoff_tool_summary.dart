@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/models/agent_handoff.dart';
+import '../../../core/services/workspace/tool_run_registry.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 
@@ -13,12 +15,16 @@ class AgentHandoffToolSummary extends StatelessWidget {
     this.agentName,
     this.isLoading = false,
     this.isAwaitingApproval = false,
+    this.toolCallId,
+    this.conversationId,
   });
 
   final String content;
   final String? agentName;
   final bool isLoading;
   final bool isAwaitingApproval;
+  final String? toolCallId;
+  final String? conversationId;
 
   AgentHandoffEnvelope? _decodeEnvelope() {
     if (content.isEmpty) return null;
@@ -31,8 +37,47 @@ class AgentHandoffToolSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    ToolRun? liveRun;
+    try {
+      final registry = context.watch<ToolRunRegistry>();
+      final id = toolCallId?.trim() ?? '';
+      if (id.isNotEmpty && conversationId != null) {
+        liveRun = registry.of(id, conversationId: conversationId);
+      }
+    } on ProviderNotFoundException {
+      liveRun = null;
+    }
+
+    if (liveRun == null) {
+      return _buildSummary(context, null);
+    }
+    return AnimatedBuilder(
+      animation: liveRun,
+      builder: (context, _) => _buildSummary(context, liveRun),
+    );
+  }
+
+  ({int turns, int toolCalls})? _latestProgress(ToolRun? run) {
+    if (run == null) return null;
+    final pattern = RegExp(
+      r'^agent-progress phase=[A-Za-z]+ turns=(\d+) tool_calls=(\d+)$',
+    );
+    for (final line in run.tailLines.reversed) {
+      final match = pattern.firstMatch(line);
+      if (match != null) {
+        return (
+          turns: int.parse(match.group(1)!),
+          toolCalls: int.parse(match.group(2)!),
+        );
+      }
+    }
+    return null;
+  }
+
+  Widget _buildSummary(BuildContext context, ToolRun? liveRun) {
     final l10n = AppLocalizations.of(context)!;
     final colors = Theme.of(context).colorScheme;
+    final progress = _latestProgress(liveRun);
 
     if (isLoading || isAwaitingApproval) {
       final label = isAwaitingApproval
@@ -41,38 +86,59 @@ class AgentHandoffToolSummary extends StatelessWidget {
       final liveColor = isAwaitingApproval ? colors.tertiary : colors.primary;
       return _surface(
         context,
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (isLoading && !isAwaitingApproval)
-              SizedBox(
-                width: 14,
-                height: 14,
-                child: CircularProgressIndicator(
-                  strokeWidth: 1.8,
-                  color: liveColor,
+            Row(
+              children: [
+                if (isLoading && !isAwaitingApproval)
+                  SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 1.8,
+                      color: liveColor,
+                    ),
+                  )
+                else
+                  Icon(
+                    isAwaitingApproval ? Lucide.Shield : Lucide.Timer,
+                    size: 15,
+                    color: liveColor,
+                  ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    [
+                      label,
+                      if (agentName != null && agentName!.trim().isNotEmpty)
+                        agentName!.trim(),
+                    ].join(' · '),
+                    style: TextStyle(
+                      color: colors.onSurface,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
-              )
-            else
-              Icon(
-                isAwaitingApproval ? Lucide.Shield : Lucide.Timer,
-                size: 15,
-                color: liveColor,
-              ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                [
-                  label,
-                  if (agentName != null && agentName!.trim().isNotEmpty)
-                    agentName!.trim(),
-                ].join(' · '),
-                style: TextStyle(
-                  color: colors.onSurface,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              ],
             ),
+            if (progress != null) ...[
+              const SizedBox(height: 6),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  l10n.agentHandoffMetrics(
+                    progress.turns,
+                    progress.toolCalls,
+                  ),
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       );

@@ -63,6 +63,30 @@ final class AgentExecutionResult {
   final Duration duration;
 }
 
+enum AgentExecutionProgressPhase {
+  started,
+  toolCallStarted,
+  toolCallCompleted,
+  turnCompleted,
+}
+
+/// Counts-only progress. Never contains task text, prompts, tool arguments,
+/// filenames, or tool output.
+final class AgentExecutionProgress {
+  const AgentExecutionProgress({
+    required this.phase,
+    required this.turns,
+    required this.toolCalls,
+  });
+
+  final AgentExecutionProgressPhase phase;
+  final int turns;
+  final int toolCalls;
+}
+
+typedef AgentExecutionProgressCallback =
+    void Function(AgentExecutionProgress progress);
+
 /// Stream adapter used by AgentExecutor. Production defaults to
 /// ChatApiService; tests can supply deterministic provider rounds without
 /// depending on network or OAuth state.
@@ -112,6 +136,7 @@ final class AgentExecutor {
     required AgentExecutionAuthorizer authorize,
     int? maxTurnsOverride,
     int timeoutSeconds = 60,
+    AgentExecutionProgressCallback? onProgress,
   }) async {
     final startedAt = DateTime.now();
     final safeTask = task.trim();
@@ -242,6 +267,15 @@ final class AgentExecutor {
       },
     );
 
+    _reportProgress(
+      onProgress,
+      const AgentExecutionProgress(
+        phase: AgentExecutionProgressPhase.started,
+        turns: 0,
+        toolCalls: 0,
+      ),
+    );
+
     final requestId = const Uuid().v4();
     var timedOut = false;
     var turns = 0;
@@ -293,6 +327,14 @@ final class AgentExecutor {
               'Nested Agent discovery and execution are disabled in this runtime.',
             );
           }
+          _reportProgress(
+            onProgress,
+            AgentExecutionProgress(
+              phase: AgentExecutionProgressPhase.toolCallStarted,
+              turns: turns,
+              toolCalls: toolCalls,
+            ),
+          );
           final toolResult = await childGateway.call(
             name,
             arguments,
@@ -306,6 +348,14 @@ final class AgentExecutor {
               'Agent exceeded its aggregate tool output budget.',
             );
           }
+          _reportProgress(
+            onProgress,
+            AgentExecutionProgress(
+              phase: AgentExecutionProgressPhase.toolCallCompleted,
+              turns: turns,
+              toolCalls: toolCalls,
+            ),
+          );
           return toolResult;
         },
         messages: <Map<String, dynamic>>[
@@ -345,6 +395,14 @@ final class AgentExecutor {
               'Agent exceeded its configured turn budget.',
             );
           }
+          _reportProgress(
+            onProgress,
+            AgentExecutionProgress(
+              phase: AgentExecutionProgressPhase.turnCompleted,
+              turns: turns,
+              toolCalls: toolCalls,
+            ),
+          );
         } else if (chunk is TextDelta) {
           output.write(chunk.text);
           outputBytes += utf8.encode(chunk.text).length;
@@ -400,6 +458,18 @@ final class AgentExecutor {
               DateTime.now().difference(executionStartedAt).inMilliseconds,
         },
       );
+    }
+  }
+
+  static void _reportProgress(
+    AgentExecutionProgressCallback? callback,
+    AgentExecutionProgress progress,
+  ) {
+    if (callback == null) return;
+    try {
+      callback(progress);
+    } on Object {
+      // UI telemetry must never change Agent execution or permission outcomes.
     }
   }
 

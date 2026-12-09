@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
@@ -924,6 +925,11 @@ class ToolHandlerService {
             final structuredInput = rawInput == null
                 ? const <String, Object?>{}
                 : Map<String, Object?>.from(rawInput as Map);
+            // Capture optional UI telemetry before any asynchronous lookup.
+            ToolRunRegistry? agentToolRuns;
+            try {
+              agentToolRuns = contextProvider.read<ToolRunRegistry>();
+            } catch (_) {}
             final extensionRegistry =
                 contextProvider.read<ExtensionRegistryRepository>();
             final plugin = await extensionRegistry.get('plugin', pluginId);
@@ -979,6 +985,45 @@ class ToolHandlerService {
                 ? rawHandoffId
                 : const Uuid().v4();
             final taskSha256 = AgentHandoffEnvelope.digestText(task);
+            ToolRun? agentLiveRun;
+
+            void reportAgentProgress(AgentExecutionProgress progress) {
+              final rawCallId = toolCallId?.trim() ?? '';
+              if (agentLiveRun == null &&
+                  rawCallId.isNotEmpty &&
+                  conversationId != null) {
+                try {
+                  agentLiveRun = agentToolRuns?.start(
+                    rawCallId,
+                    'plugin_agent_execute',
+                    conversationId: conversationId,
+                  );
+                } catch (_) {
+                  // A missing or unavailable live registry is non-fatal.
+                }
+              }
+              final run = agentLiveRun;
+              if (run == null) return;
+              final line = 'agent-progress '
+                  'phase=${progress.phase.name} '
+                  'turns=${progress.turns} '
+                  'tool_calls=${progress.toolCalls}\n';
+              try {
+                run.appendStdout(
+                  Uint8List.fromList(utf8.encode(line)),
+                );
+              } catch (_) {
+                // Progress reporting must never affect Agent execution.
+              }
+            }
+
+            void finishAgentProgress(ToolRunStatus status) {
+              try {
+                agentLiveRun?.complete(status: status);
+              } catch (_) {
+                // Terminal UI telemetry is deliberately best-effort.
+              }
+            }
 
             AgentHandoffEnvelope failureHandoff({
               required AgentHandoffStatus status,
@@ -1069,7 +1114,9 @@ class ToolHandlerService {
                 timeoutSeconds: args['timeout_seconds'] is int
                     ? args['timeout_seconds'] as int
                     : 60,
+                onProgress: reportAgentProgress,
               );
+              finishAgentProgress(ToolRunStatus.succeeded);
               return AgentHandoffEnvelope(
                 handoffId: handoffId,
                 status: AgentHandoffStatus.succeeded,
@@ -1092,6 +1139,11 @@ class ToolHandlerService {
                 'agent_execution_denied' => AgentHandoffStatus.denied,
                 _ => AgentHandoffStatus.failed,
               };
+              finishAgentProgress(
+                error.code == 'agent_timeout'
+                    ? ToolRunStatus.timedOut
+                    : ToolRunStatus.failed,
+              );
               return failureHandoff(
                 status: status,
                 code: error.code,
@@ -1100,6 +1152,7 @@ class ToolHandlerService {
             } on ToolPermissionException catch (error) {
               final denied = error.code == 'approval_denied' ||
                   error.code == 'manual_approval_required';
+              finishAgentProgress(ToolRunStatus.failed);
               return failureHandoff(
                 status: denied
                     ? AgentHandoffStatus.denied
@@ -1111,6 +1164,11 @@ class ToolHandlerService {
               ).encode();
             } on StateError catch (error) {
               final cancelled = error.message == 'tool_call_cancelled';
+              finishAgentProgress(
+                cancelled
+                    ? ToolRunStatus.cancelled
+                    : ToolRunStatus.failed,
+              );
               return failureHandoff(
                 status: cancelled
                     ? AgentHandoffStatus.cancelled
@@ -1123,6 +1181,7 @@ class ToolHandlerService {
                     : 'Agent execution stopped before completing the handoff.',
               ).encode();
             } on Object {
+              finishAgentProgress(ToolRunStatus.failed);
               return failureHandoff(
                 status: AgentHandoffStatus.failed,
                 code: 'agent_execution_failed',

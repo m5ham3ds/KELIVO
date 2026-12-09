@@ -7052,6 +7052,8 @@ class _ToolCallItemState extends State<_ToolCallItem> {
                 agentName: widget.part.arguments['agent_name']?.toString(),
                 isLoading: widget.part.loading && !isPendingApproval,
                 isAwaitingApproval: isPendingApproval,
+                toolCallId: widget.part.id,
+                conversationId: widget.conversationId,
               ),
             ],
             if (isWorkspace) ...[
