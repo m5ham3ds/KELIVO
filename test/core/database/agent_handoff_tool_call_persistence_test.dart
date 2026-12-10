@@ -34,6 +34,13 @@ void main() {
       final finishedAt = DateTime.utc(2026, 12, 6, 3, 0, 2);
       final sourceDigest =
           AgentHandoffEnvelope.digestText('plugin-package');
+      final artifact = AgentHandoffArtifactReference(
+        id: 'artifact-persisted-1',
+        name: 'project-summary.md',
+        sizeBytes: 128,
+        sha256: sourceDigest,
+        mimeType: 'text/markdown',
+      );
       final envelope = AgentHandoffEnvelope(
         handoffId: 'handoff-call-1',
         status: AgentHandoffStatus.succeeded,
@@ -49,6 +56,7 @@ void main() {
         turns: 2,
         toolCalls: 1,
         durationMs: 2000,
+        artifacts: <AgentHandoffArtifactReference>[artifact],
       ).encode();
       final conversation = Conversation(
         id: 'agent-handoff-chat',
@@ -108,6 +116,8 @@ void main() {
       expect(decoded.resultText, 'The project contains three relevant files.');
       expect(decoded.turns, 2);
       expect(decoded.toolCalls, 1);
+      expect(decoded.artifacts, hasLength(1));
+      expect(decoded.artifacts.single.toJson(), artifact.toJson());
     },
   );
 }

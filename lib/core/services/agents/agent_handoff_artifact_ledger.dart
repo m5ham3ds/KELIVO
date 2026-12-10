@@ -116,11 +116,7 @@ final class AgentHandoffArtifactLedger {
       'agent-artifacts',
       handoffDirectoryKey,
     );
-    final snapshotDirectoryPath =
-        p.join(sessionRoot, snapshotDirectoryRelative);
-    final snapshotDirectory = Directory(snapshotDirectoryPath);
-    await snapshotDirectory.create(recursive: true);
-    await _assertDirectoryTreeWithoutLinks(
+    await _createDirectoryTreeWithoutLinks(
       sessionRoot,
       snapshotDirectoryRelative,
     );
@@ -356,22 +352,47 @@ final class AgentHandoffArtifactLedger {
     return File(canonical);
   }
 
-  static Future<void> _assertDirectoryTreeWithoutLinks(
+  static Future<void> _createDirectoryTreeWithoutLinks(
     String root,
     String relative,
   ) async {
-    final segments = p.split(relative);
-    var current = p.normalize(root);
-    for (final segment in segments) {
+    if (relative.isEmpty ||
+        p.isAbsolute(relative) ||
+        relative.split(RegExp(r'[/\\]')).any(
+          (segment) => segment.isEmpty || segment == '.' || segment == '..',
+        )) {
+      throw const FormatException('agent_artifact_directory_invalid');
+    }
+    final canonicalRoot = p.normalize(
+      await Directory(root).resolveSymbolicLinks(),
+    );
+    var current = canonicalRoot;
+    for (final segment in p.split(relative)) {
       current = p.join(current, segment);
-      final type = await FileSystemEntity.type(
+      var type = await FileSystemEntity.type(
         current,
         followLinks: false,
       );
-      if (type == FileSystemEntityType.link ||
-          type != FileSystemEntityType.directory) {
+      if (type == FileSystemEntityType.link) {
+        throw const FormatException('agent_artifact_symlink_rejected');
+      }
+      if (type == FileSystemEntityType.notFound) {
+        await Directory(current).create();
+        type = await FileSystemEntity.type(
+          current,
+          followLinks: false,
+        );
+      }
+      if (type != FileSystemEntityType.directory) {
         throw const FormatException('agent_artifact_directory_invalid');
       }
+      final canonical = p.normalize(
+        await Directory(current).resolveSymbolicLinks(),
+      );
+      if (!p.isWithin(canonicalRoot, canonical)) {
+        throw const FormatException('agent_artifact_path_escape');
+      }
+      current = canonical;
     }
   }
 

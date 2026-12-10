@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:Kelivo/core/models/agent_handoff.dart';
 import 'package:Kelivo/core/models/plugin_component.dart';
 import 'package:Kelivo/core/models/plugin_prompt_descriptor.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
@@ -113,6 +114,104 @@ void main() {
       expect(result.agentName, 'Reviewer');
     },
   );
+
+  test('publishes verified artifact references through the bounded Agent tool', () async {
+    const fileWritingSource = '''---
+name: Reviewer
+description: Writes a summary from approved notes.
+tools:
+  - read_file
+  - write_file
+maxTurns: 2
+---
+Create a summary from the supplied notes and publish the file you wrote.
+''';
+    final fileWritingComponent = await _writeAgentFixture(
+      pluginRoot,
+      source: fileWritingSource,
+    );
+    final reference = AgentHandoffArtifactReference(
+      id: 'artifact-1',
+      name: 'summary.md',
+      sizeBytes: 24,
+      sha256: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      mimeType: 'text/markdown',
+    );
+    var publisherCalls = 0;
+    final executor = AgentExecutor(
+      messageStream: ({
+        required config,
+        required modelId,
+        required messages,
+        required requestId,
+        required stream,
+        required maxTokens,
+        required tools,
+        required onToolCall,
+      }) async* {
+        final names = tools!
+            .map((entry) => (entry['function'] as Map)['name'] as String)
+            .toList();
+        expect(
+          names,
+          <String>[
+            'read_file',
+            'write_file',
+            AgentExecutor.publishArtifactToolName,
+          ],
+        );
+        final result = await onToolCall!(
+          AgentExecutor.publishArtifactToolName,
+          const <String, dynamic>{
+            'path': '/workspace/reports/summary.md',
+            'name': 'summary.md',
+          },
+          toolCallId: 'publish-1',
+        );
+        expect(result, isA<Map>());
+        final payload = result as Map;
+        expect(payload['status'], 'registered');
+        expect((payload['artifact'] as Map)['id'], 'artifact-1');
+        yield const TextDelta(
+          id: 'agent-artifact-result',
+          text: 'Published summary.',
+        );
+        yield const AssistantRoundEnd();
+      },
+    );
+
+    final result = await executor.execute(
+      pluginRoot: pluginRoot,
+      component: fileWritingComponent,
+      task: 'Create a summary and publish it',
+      config: _providerConfig(),
+      modelId: 'test-model',
+      parentGateway: _gateway(
+        delegate: (name, arguments, {toolCallId}) async {
+          fail('The internal publication tool must not call the parent gateway.');
+        },
+      ),
+      authorize: (preview) async {
+        expect(preview.artifactPublicationAvailable, isTrue);
+        expect(
+          preview.allowedToolNames,
+          <String>['read_file', 'write_file'],
+        );
+        return true;
+      },
+      publishArtifact: ({required path, required name}) async {
+        publisherCalls++;
+        expect(path, '/workspace/reports/summary.md');
+        expect(name, 'summary.md');
+        return reference;
+      },
+    );
+
+    expect(publisherCalls, 1);
+    expect(result.text, 'Published summary.');
+    expect(result.artifacts, hasLength(1));
+    expect(result.artifacts.single.toJson(), reference.toJson());
+  });
 
   test('reports counts-only progress in deterministic execution order', () async {
     final progress = <AgentExecutionProgress>[];
@@ -661,16 +760,17 @@ ToolRegistryCallGateway _gateway({
 }
 
 Future<PluginComponentDescriptor> _writeAgentFixture(
-  Directory root,
-) async {
+  Directory root, {
+  String source = _agentSource,
+}) async {
   final file = File('${root.path}/agents/reviewer.md');
-  await file.writeAsString(_agentSource);
+  await file.writeAsString(source);
   final bytes = await file.readAsBytes();
-  final closingFence = _agentSource.indexOf('\n---\n', 4);
+  final closingFence = source.indexOf('\n---\n', 4);
   final descriptor = PluginPromptDescriptor.parseHeader(
     kind: 'agent',
     fallbackName: 'reviewer',
-    header: _agentSource.substring(0, closingFence + 4),
+    header: source.substring(0, closingFence + 4),
   );
   return PluginComponentDescriptor(
     kind: 'agent',

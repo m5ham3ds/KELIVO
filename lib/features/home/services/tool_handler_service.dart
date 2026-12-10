@@ -47,6 +47,7 @@ import '../../../core/services/extensions/extension_operation_repository.dart';
 import '../../../core/services/extensions/extension_registry_repository.dart';
 import '../../../core/services/extensions/agent_execution_tools.dart';
 import '../../../core/services/agents/agent_executor.dart';
+import '../../../core/services/agents/agent_handoff_artifact_ledger.dart';
 import '../../../core/services/extensions/plugin_hook_registry.dart';
 import '../../../core/services/extensions/skill_composition_tools.dart';
 import '../../../core/services/packages/package_manager_service.dart';
@@ -961,9 +962,65 @@ class ToolHandlerService {
                 pluginId,
               ),
             );
+            final producedArtifactPaths = <String>{};
+
+            String artifactPathKey(String value) {
+              final raw = value.trim().replaceAll(r'\', '/');
+              if (raw.isEmpty ||
+                  raw.contains(String.fromCharCode(0)) ||
+                  raw.split('/').any((part) => part == '..')) {
+                return '';
+              }
+              final normalized = p.posix.normalize(raw);
+              if (normalized.isEmpty ||
+                  normalized == '.' ||
+                  normalized == '..' ||
+                  normalized.startsWith('../')) {
+                return '';
+              }
+              return normalized;
+            }
+
+            void recordProducedWorkspaceFiles(Object? rawResult) {
+              try {
+                final result = ClientToolResult.fromHandler(rawResult);
+                final workspace = result.metadata?['workspace'];
+                if (workspace is! Map ||
+                    workspace['status'] != 'ok' ||
+                    workspace['files'] is! List) {
+                  return;
+                }
+                for (final rawFile in workspace['files'] as List) {
+                  if (rawFile is! Map ||
+                      (rawFile['role'] != 'created' &&
+                          rawFile['role'] != 'modified') ||
+                      rawFile['isDirectory'] == true ||
+                      rawFile['temporary'] == true ||
+                      rawFile['path'] is! String) {
+                    continue;
+                  }
+                  final key = artifactPathKey(rawFile['path'] as String);
+                  if (key.isNotEmpty) producedArtifactPaths.add(key);
+                }
+              } on Object {
+                // Metadata is advisory. If it cannot be verified, publication
+                // remains unavailable for that tool output.
+              }
+            }
+
             final parentGateway = ToolRegistryCallGateway(
               session: activeSession,
-              delegate: handler,
+              delegate: (name, arguments, {toolCallId}) async {
+                final result = await handler(
+                  name,
+                  arguments,
+                  toolCallId: toolCallId,
+                );
+                if (WorkspaceToolsService.toolNames.contains(name)) {
+                  recordProducedWorkspaceFiles(result);
+                }
+                return result;
+              },
               expectedAdapterSnapshot: activeSession.adapterSnapshot,
             );
             if ((args.containsKey('max_turns') &&
@@ -985,6 +1042,52 @@ class ToolHandlerService {
                 ? rawHandoffId
                 : const Uuid().v4();
             final taskSha256 = AgentHandoffEnvelope.digestText(task);
+            AgentHandoffArtifactLedger? artifactLedger;
+            if (conversationId != null &&
+                conversationId.isNotEmpty &&
+                workspaceContext != null &&
+                !workspaceContext.skillsOnly &&
+                workspaceContext.paths.sandboxed) {
+              try {
+                artifactLedger = AgentHandoffArtifactLedger(
+                  store: contextProvider.read<ExtensionEntityStore>(),
+                  paths: workspaceContext.paths,
+                  conversationId: conversationId,
+                );
+              } on Object {
+                artifactLedger = null;
+              }
+            }
+
+            AgentExecutionArtifactPublisher? publishAgentArtifact;
+            if (artifactLedger != null) {
+              publishAgentArtifact = ({
+                required String path,
+                required String name,
+              }) async {
+                final key = artifactPathKey(path);
+                if (key.isEmpty || !producedArtifactPaths.contains(key)) {
+                  throw const AgentExecutionException(
+                    'agent_artifact_not_produced_by_run',
+                    'Only files reported as created or modified by this Agent run can be published.',
+                  );
+                }
+                return artifactLedger!.register(
+                  handoffId: handoffId,
+                  path: key,
+                  name: name,
+                );
+              };
+            }
+
+            Future<void> discardAgentArtifacts() async {
+              try {
+                await artifactLedger?.discardHandoff(handoffId: handoffId);
+              } on Object {
+                // A failed Agent run must not be replaced by cleanup failure.
+              }
+            }
+
             ToolRun? agentLiveRun;
 
             void reportAgentProgress(AgentExecutionProgress progress) {
@@ -1075,6 +1178,7 @@ class ToolHandlerService {
                     'allowed_tools': preview.allowedToolNames,
                     'max_turns': preview.maxTurns,
                     'timeout_seconds': preview.timeoutSeconds,
+                    'artifact_publication_available': preview.artifactPublicationAvailable,
                     'source_file': component.relativePath,
                     'source_digest': component.digest,
                   },
@@ -1115,6 +1219,7 @@ class ToolHandlerService {
                     ? args['timeout_seconds'] as int
                     : 60,
                 onProgress: reportAgentProgress,
+                publishArtifact: publishAgentArtifact,
               );
               finishAgentProgress(ToolRunStatus.succeeded);
               return AgentHandoffEnvelope(
@@ -1132,8 +1237,10 @@ class ToolHandlerService {
                 turns: execution.turns,
                 toolCalls: execution.toolCalls,
                 durationMs: execution.duration.inMilliseconds,
+                artifacts: execution.artifacts,
               ).encode();
             } on AgentExecutionException catch (error) {
+              await discardAgentArtifacts();
               final status = switch (error.code) {
                 'agent_timeout' => AgentHandoffStatus.timedOut,
                 'agent_execution_denied' => AgentHandoffStatus.denied,
@@ -1150,6 +1257,7 @@ class ToolHandlerService {
                 message: error.message,
               ).encode();
             } on ToolPermissionException catch (error) {
+              await discardAgentArtifacts();
               final denied = error.code == 'approval_denied' ||
                   error.code == 'manual_approval_required';
               finishAgentProgress(ToolRunStatus.failed);
@@ -1163,6 +1271,7 @@ class ToolHandlerService {
                     : 'Agent execution was stopped by a permission check.',
               ).encode();
             } on StateError catch (error) {
+              await discardAgentArtifacts();
               final cancelled = error.message == 'tool_call_cancelled';
               finishAgentProgress(
                 cancelled
@@ -1181,6 +1290,7 @@ class ToolHandlerService {
                     : 'Agent execution stopped before completing the handoff.',
               ).encode();
             } on Object {
+              await discardAgentArtifacts();
               finishAgentProgress(ToolRunStatus.failed);
               return failureHandoff(
                 status: AgentHandoffStatus.failed,
