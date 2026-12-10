@@ -678,7 +678,6 @@ void main() {
         late final _PermissionChat chat;
         late final String installedPluginId;
         late final String installedHookId;
-        late final String assistantId;
 
         addTearDown(() async {
           PathProviderPlatform.instance = previousPathProvider;
@@ -699,7 +698,7 @@ void main() {
         // The fixture performs real filesystem and SQLite work. Keep all of
         // that setup in the real async zone instead of letting FakeAsync hold
         // native I/O completions while the test prepares the Hook runtime.
-        final setupCompleted = await tester.runAsync(() async {
+        final setupAssistantId = await tester.runAsync(() async {
           appRoot = await Directory.systemTemp.createTemp(
             'kelivo-hook-tool-handler-app-',
           );
@@ -829,9 +828,10 @@ void main() {
           chat.conversation = chat.conversation.copyWith(
             assistantId: assistantId,
           );
-          return true;
+          return assistantId;
         });
-        expect(setupCompleted, isTrue);
+        final assistantId = setupAssistantId ??
+            (throw StateError('Hook approval fixture setup did not complete'));
 
         addTearDown(harness.close);
         addTearDown(mcpProvider.dispose);
