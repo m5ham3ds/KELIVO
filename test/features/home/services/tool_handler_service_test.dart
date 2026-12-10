@@ -663,144 +663,181 @@ void main() {
     testWidgets(
       'requires a fresh manual Hook approval before calling the Hook MCP tool',
       (tester) async {
-        final appRoot = await Directory.systemTemp.createTemp(
-          'kelivo-hook-tool-handler-app-',
-        );
-        final source = await Directory.systemTemp.createTemp(
-          'kelivo-hook-tool-handler-source-',
-        );
+        Directory? appRoot;
+        Directory? source;
         final previousPathProvider = PathProviderPlatform.instance;
-        PathProviderPlatform.instance = FakePathProviderPlatform(appRoot.path);
+
+        late final ExtensionEntityStore store;
+        late final ExtensionRegistryRepository extensionRegistry;
+        late final McpProvider mcpProvider;
+        late final AssistantProvider assistants;
+        late final McpToolService toolService;
+        late final SettingsProvider settings;
+        late final ToolApprovalService approvalService;
+        late final _PermissionChat chat;
+        late final String installedPluginId;
+        late final String installedHookId;
+
         addTearDown(() async {
           PathProviderPlatform.instance = previousPathProvider;
-          if (await source.exists()) await source.delete(recursive: true);
-          if (await appRoot.exists()) await appRoot.delete(recursive: true);
+          await tester.runAsync(() async {
+            final sourceDirectory = source;
+            final applicationRoot = appRoot;
+            if (sourceDirectory != null &&
+                await sourceDirectory.exists()) {
+              await sourceDirectory.delete(recursive: true);
+            }
+            if (applicationRoot != null &&
+                await applicationRoot.exists()) {
+              await applicationRoot.delete(recursive: true);
+            }
+          });
         });
 
-        final harness = await createBusinessTestHarness();
-        final store = ExtensionEntityStore(harness.database);
-        final extensionRegistry = ExtensionRegistryRepository(store);
-        final approvals = PluginHookApprovalRepository(store);
-        final pluginsRoot = await AppDirectories.getPluginsDirectory();
-        final manifestService = PluginManifestService(
-          registry: extensionRegistry,
-          pluginsRoot: pluginsRoot,
-        );
+        // The fixture performs real filesystem and SQLite work. Keep all of
+        // that setup in the real async zone instead of letting FakeAsync hold
+        // native I/O completions while the test prepares the Hook runtime.
+        final setupCompleted = await tester.runAsync(() async {
+          appRoot = await Directory.systemTemp.createTemp(
+            'kelivo-hook-tool-handler-app-',
+          );
+          source = await Directory.systemTemp.createTemp(
+            'kelivo-hook-tool-handler-source-',
+          );
+          PathProviderPlatform.instance =
+              FakePathProviderPlatform(appRoot!.path);
 
-        final pluginManifest = File(
-          p.join(source.path, '.claude-plugin', 'plugin.json'),
-        );
-        await pluginManifest.parent.create(recursive: true);
-        await pluginManifest.writeAsString(
-          '{"name":"Hook Approval Fixture","version":"1.0.0","hooks":"hooks/hooks.json"}',
-        );
-        final hookFile = File(p.join(source.path, 'hooks', 'hooks.json'));
-        await hookFile.parent.create(recursive: true);
-        await hookFile.writeAsString(r'''{
-          "hooks": {
-            "PreToolUse": [
-              {
-                "matcher": "echo",
-                "hooks": [
-                  {
-                    "type": "mcp_tool",
-                    "server_name": "hooks-server",
-                    "tool_name": "audit",
-                    "arguments": {"reason": "before-echo"}
-                  }
-                ]
-              }
-            ]
-          }
-        }''');
+          final harness = await BusinessTestHarness.create();
+          store = ExtensionEntityStore(harness.database);
+          extensionRegistry = ExtensionRegistryRepository(store);
+          final approvals = PluginHookApprovalRepository(store);
+          final pluginsRoot = await AppDirectories.getPluginsDirectory();
+          final manifestService = PluginManifestService(
+            registry: extensionRegistry,
+            pluginsRoot: pluginsRoot,
+          );
 
-        final installed = await manifestService.installDirectory(
-          sourceDirectory: source,
-        );
-        await extensionRegistry.transition(
-          kind: 'plugin',
-          id: installed.id,
-          to: ExtensionLifecycleStatus.enabled,
-        );
-        final enabledPlugin =
-            (await extensionRegistry.get('plugin', installed.id))!;
-        final components = await extensionRegistry.componentsForPlugin(
-          installed.id,
-        );
-        final hookBinding = PluginHookManifestAdapter.adapt(
-          pluginId: enabledPlugin.id,
-          pluginSourceDigest: enabledPlugin.digest!,
-          components: components,
-        ).bindings.single;
-        await approvals.approve(hookBinding);
+          final pluginManifest = File(
+            p.join(source!.path, '.claude-plugin', 'plugin.json'),
+          );
+          await pluginManifest.parent.create(recursive: true);
+          await pluginManifest.writeAsString(
+            '{"name":"Hook Approval Fixture","version":"1.0.0","hooks":"hooks/hooks.json"}',
+          );
+          final hookFile = File(p.join(source!.path, 'hooks', 'hooks.json'));
+          await hookFile.parent.create(recursive: true);
+          await hookFile.writeAsString(r'''{
+            "hooks": {
+              "PreToolUse": [
+                {
+                  "matcher": "echo",
+                  "hooks": [
+                    {
+                      "type": "mcp_tool",
+                      "server_name": "hooks-server",
+                      "tool_name": "audit",
+                      "arguments": {"reason": "before-echo"}
+                    }
+                  ]
+                }
+              ]
+            }
+          }''');
 
-        final mcpProvider = _RecordingMcpProvider([
-          McpServerConfig(
-            id: 'main-server-id',
-            enabled: true,
-            name: 'main-server',
-            transport: McpTransportType.http,
-            tools: [
-              McpToolConfig(
-                enabled: true,
-                name: 'echo',
-                needsApproval: false,
-              ),
-            ],
-          ),
-          McpServerConfig(
-            id: 'hooks-server-id',
-            enabled: true,
-            name: 'hooks-server',
-            transport: McpTransportType.http,
-            tools: [
-              McpToolConfig(
-                enabled: true,
-                name: 'audit',
-                needsApproval: false,
-              ),
-            ],
-          ),
-        ]);
-        final assistants = AssistantProvider(
-          preferences: createBusinessTestPreferences(),
-        );
-        final toolService = McpToolService();
-        final settings = SettingsProvider(createBusinessTestPreferences());
-        final approvalService = ToolApprovalService();
-        final chat = _PermissionChat(
-          Conversation(
-            id: 'hook-approval-chat',
-            title: 'Hook Approval',
-            assistantId: 'pending',
-            extras: ToolPermissionMode.fullAccess.applyTo(
-              const <String, dynamic>{},
+          final installed = await manifestService.installDirectory(
+            sourceDirectory: source!,
+          );
+          await extensionRegistry.transition(
+            kind: 'plugin',
+            id: installed.id,
+            to: ExtensionLifecycleStatus.enabled,
+          );
+          final enabledPlugin =
+              (await extensionRegistry.get('plugin', installed.id))!;
+          final components = await extensionRegistry.componentsForPlugin(
+            installed.id,
+          );
+          final hookBinding = PluginHookManifestAdapter.adapt(
+            pluginId: enabledPlugin.id,
+            pluginSourceDigest: enabledPlugin.digest!,
+            components: components,
+          ).bindings.single;
+          await approvals.approve(hookBinding);
+          installedPluginId = installed.id;
+          installedHookId = hookBinding.hookId;
+
+          mcpProvider = _RecordingMcpProvider([
+            McpServerConfig(
+              id: 'main-server-id',
+              enabled: true,
+              name: 'main-server',
+              transport: McpTransportType.http,
+              tools: [
+                McpToolConfig(
+                  enabled: true,
+                  name: 'echo',
+                  needsApproval: false,
+                ),
+              ],
             ),
-          ),
-        );
+            McpServerConfig(
+              id: 'hooks-server-id',
+              enabled: true,
+              name: 'hooks-server',
+              transport: McpTransportType.http,
+              tools: [
+                McpToolConfig(
+                  enabled: true,
+                  name: 'audit',
+                  needsApproval: false,
+                ),
+              ],
+            ),
+          ]);
+          assistants = AssistantProvider(
+            preferences: createBusinessTestPreferences(),
+          );
+          toolService = McpToolService();
+          settings = SettingsProvider(createBusinessTestPreferences());
+          approvalService = ToolApprovalService();
+          chat = _PermissionChat(
+            Conversation(
+              id: 'hook-approval-chat',
+              title: 'Hook Approval',
+              assistantId: 'pending',
+              extras: ToolPermissionMode.fullAccess.applyTo(
+                const <String, dynamic>{},
+              ),
+            ),
+          );
+
+          await assistants.loaded;
+          await settings.loaded;
+          final assistantId = await assistants.addAssistant(
+            name: 'Hook Approval Assistant',
+          );
+          await assistants.updateAssistant(
+            assistants.getById(assistantId)!.copyWith(
+              mcpServerIds: const <String>[
+                'main-server-id',
+                'hooks-server-id',
+              ],
+            ),
+          );
+          chat.conversation = chat.conversation.copyWith(
+            assistantId: assistantId,
+          );
+          return true;
+        });
+        expect(setupCompleted, isTrue);
+
+        addTearDown(harness.close);
         addTearDown(mcpProvider.dispose);
         addTearDown(assistants.dispose);
         addTearDown(toolService.dispose);
         addTearDown(settings.dispose);
         addTearDown(approvalService.dispose);
         addTearDown(chat.dispose);
-
-        await assistants.loaded;
-        await settings.loaded;
-        final assistantId = await assistants.addAssistant(
-          name: 'Hook Approval Assistant',
-        );
-        await assistants.updateAssistant(
-          assistants.getById(assistantId)!.copyWith(
-            mcpServerIds: const <String>[
-              'main-server-id',
-              'hooks-server-id',
-            ],
-          ),
-        );
-        chat.conversation = chat.conversation.copyWith(
-          assistantId: assistantId,
-        );
 
         await tester.pumpWidget(
           MultiProvider(
@@ -810,7 +847,9 @@ void main() {
                 value: assistants,
               ),
               ChangeNotifierProvider<McpProvider>.value(value: mcpProvider),
-              ChangeNotifierProvider<McpToolService>.value(value: toolService),
+              ChangeNotifierProvider<McpToolService>.value(
+                value: toolService,
+              ),
               Provider<ExtensionRegistryRepository>.value(
                 value: extensionRegistry,
               ),
@@ -822,7 +861,9 @@ void main() {
 
         final context = tester.element(find.byType(SizedBox));
         final service = ToolHandlerService(contextProvider: context);
-        final currentAssistant = assistants.getById(assistantId)!;
+        final currentAssistant = assistants.getById(
+          chat.conversation.assistantId,
+        )!;
         final snapshot = service.captureMcpToolRoutes(
           currentAssistant,
           conversationId: chat.conversation.id,
@@ -864,8 +905,8 @@ void main() {
           final hookApproval = approvalService.pendingRequests.single;
           expect(hookApproval.toolName, hookToolName);
           expect(hookApproval.conversationId, chat.conversation.id);
-          expect(hookApproval.arguments['plugin_id'], installed.id);
-          expect(hookApproval.arguments['hook_id'], hookBinding.hookId);
+          expect(hookApproval.arguments['plugin_id'], installedPluginId);
+          expect(hookApproval.arguments['hook_id'], installedHookId);
           expect(
             hookApproval.arguments['arguments'],
             <String, dynamic>{'reason': 'before-echo'},
@@ -885,6 +926,7 @@ void main() {
         ]);
         expect(approvalService.pendingRequests, isEmpty);
       },
+      timeout: const Timeout(Duration(seconds: 90)),
     );
   });
 
