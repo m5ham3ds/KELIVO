@@ -955,8 +955,9 @@ class ToolHandlerService {
                 reservedNames: BuiltInToolNames.all,
               );
             } finally {
+              // The PluginHookRuntimeService owns this cancellation token and
+              // cancels it after the callback returns. Only detach our bridge.
               removeCancellationListener();
-              invocation.cancellation.cancel();
             }
           },
         );
