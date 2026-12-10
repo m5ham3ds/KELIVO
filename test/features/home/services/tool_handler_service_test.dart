@@ -546,7 +546,7 @@ void main() {
 
           await assistants.loaded;
           await settings.loaded;
-          assistantId = await assistants.addAssistant(name: 'Test');
+          final assistantId = await assistants.addAssistant(name: 'Test');
           await assistants.updateAssistant(
             assistants
                 .getById(assistantId)!
