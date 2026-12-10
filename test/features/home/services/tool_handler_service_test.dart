@@ -846,37 +846,38 @@ void main() {
           mcpRouteSnapshot: snapshot,
         )!;
 
-        late Future<Object?> pendingToolCall;
-        await tester.runAsync(() async {
-          pendingToolCall = handler(
+        final result = await tester.runAsync(() async {
+          final pendingToolCall = handler(
             mainToolName!,
             const <String, dynamic>{'value': 'requested'},
             toolCallId: 'outer-echo-call',
           );
-          final deadline = DateTime.now().add(const Duration(seconds: 5));
+          final approvalDeadline = DateTime.now().add(
+            const Duration(seconds: 5),
+          );
           while (approvalService.pendingRequests.isEmpty &&
-              DateTime.now().isBefore(deadline)) {
+              DateTime.now().isBefore(approvalDeadline)) {
             await Future<void>.delayed(const Duration(milliseconds: 10));
           }
+
+          expect(approvalService.pendingRequests, hasLength(1));
+          final hookApproval = approvalService.pendingRequests.single;
+          expect(hookApproval.toolName, hookToolName);
+          expect(hookApproval.conversationId, chat.conversation.id);
+          expect(hookApproval.arguments['plugin_id'], installed.id);
+          expect(hookApproval.arguments['hook_id'], hookBinding.hookId);
+          expect(
+            hookApproval.arguments['arguments'],
+            <String, dynamic>{'reason': 'before-echo'},
+          );
+          expect(mcpProvider.calls, isEmpty);
+
+          approvalService.approve(
+            hookApproval.toolCallId,
+            conversationId: chat.conversation.id,
+          );
+          return pendingToolCall.timeout(const Duration(seconds: 20));
         });
-
-        expect(approvalService.pendingRequests, hasLength(1));
-        final hookApproval = approvalService.pendingRequests.single;
-        expect(hookApproval.toolName, hookToolName);
-        expect(hookApproval.conversationId, chat.conversation.id);
-        expect(hookApproval.arguments['plugin_id'], installed.id);
-        expect(hookApproval.arguments['hook_id'], hookBinding.hookId);
-        expect(
-          hookApproval.arguments['arguments'],
-          <String, dynamic>{'reason': 'before-echo'},
-        );
-        expect(mcpProvider.calls, isEmpty);
-
-        approvalService.approve(
-          hookApproval.toolCallId,
-          conversationId: chat.conversation.id,
-        );
-        final result = await tester.runAsync(() => pendingToolCall);
         expect(result, isNotNull);
         expect(mcpProvider.calls, [
           (serverId: 'hooks-server-id', toolName: 'audit'),
