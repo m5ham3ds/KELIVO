@@ -546,7 +546,7 @@ void main() {
 
           await assistants.loaded;
           await settings.loaded;
-          final assistantId = await assistants.addAssistant(name: 'Test');
+          assistantId = await assistants.addAssistant(name: 'Test');
           await assistants.updateAssistant(
             assistants
                 .getById(assistantId)!
@@ -670,7 +670,7 @@ void main() {
         late final BusinessTestHarness harness;
         late final ExtensionEntityStore store;
         late final ExtensionRegistryRepository extensionRegistry;
-        late final McpProvider mcpProvider;
+        late final _RecordingMcpProvider mcpProvider;
         late final AssistantProvider assistants;
         late final McpToolService toolService;
         late final SettingsProvider settings;
@@ -678,6 +678,7 @@ void main() {
         late final _PermissionChat chat;
         late final String installedPluginId;
         late final String installedHookId;
+        late final String assistantId;
 
         addTearDown(() async {
           PathProviderPlatform.instance = previousPathProvider;
@@ -862,9 +863,7 @@ void main() {
 
         final context = tester.element(find.byType(SizedBox));
         final service = ToolHandlerService(contextProvider: context);
-        final currentAssistant = assistants.getById(
-          chat.conversation.assistantId,
-        )!;
+        final currentAssistant = assistants.getById(assistantId)!;
         final snapshot = service.captureMcpToolRoutes(
           currentAssistant,
           conversationId: chat.conversation.id,
