@@ -667,6 +667,7 @@ void main() {
         Directory? source;
         final previousPathProvider = PathProviderPlatform.instance;
 
+        late final BusinessTestHarness harness;
         late final ExtensionEntityStore store;
         late final ExtensionRegistryRepository extensionRegistry;
         late final McpProvider mcpProvider;
@@ -707,7 +708,7 @@ void main() {
           PathProviderPlatform.instance =
               FakePathProviderPlatform(appRoot!.path);
 
-          final harness = await BusinessTestHarness.create();
+          harness = await BusinessTestHarness.create();
           store = ExtensionEntityStore(harness.database);
           extensionRegistry = ExtensionRegistryRepository(store);
           final approvals = PluginHookApprovalRepository(store);
