@@ -1052,6 +1052,8 @@ class ToolHandlerService {
                 artifactLedger = AgentHandoffArtifactLedger(
                   store: contextProvider.read<ExtensionEntityStore>(),
                   paths: workspaceContext.paths,
+                  artifactRoot:
+                      await AppDirectories.getAgentHandoffArtifactsDirectory(),
                   conversationId: conversationId,
                 );
               } on Object {

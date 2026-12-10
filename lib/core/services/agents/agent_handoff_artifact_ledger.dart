@@ -12,14 +12,16 @@ import '../workspace/workspace_runtime.dart';
 
 /// Persists immutable, conversation-scoped snapshots of files explicitly
 /// published by a delegated Agent. The handoff transcript stores references
-/// only; file bytes remain in the private conversation output directory.
+/// only; file bytes remain outside all PRoot-mounted directories.
 final class AgentHandoffArtifactLedger {
   AgentHandoffArtifactLedger({
     required ExtensionEntityStore store,
     required WorkspacePaths paths,
+    required Directory artifactRoot,
     required String conversationId,
   }) : _store = store,
        _paths = paths,
+       _artifactRoot = artifactRoot,
        _conversationId = conversationId;
 
   static const int maxArtifactsPerHandoff = 32;
@@ -32,6 +34,7 @@ final class AgentHandoffArtifactLedger {
 
   final ExtensionEntityStore _store;
   final WorkspacePaths _paths;
+  final Directory _artifactRoot;
   final String _conversationId;
 
   Future<AgentHandoffArtifactReference> register({
@@ -105,19 +108,17 @@ final class AgentHandoffArtifactLedger {
     }
 
     final id = const Uuid().v4();
+    final conversationDirectoryKey =
+        sha256.convert(utf8.encode(_conversationId)).toString();
     final handoffDirectoryKey =
         sha256.convert(utf8.encode(handoffId)).toString();
-    final sessionDirectory = Directory(_paths.sessionHostDir);
-    await sessionDirectory.create(recursive: true);
-    final sessionRoot = p.normalize(
-      await sessionDirectory.resolveSymbolicLinks(),
-    );
+    final artifactRoot = await _ensureArtifactRoot();
     final snapshotDirectoryRelative = p.join(
-      'agent-artifacts',
+      conversationDirectoryKey,
       handoffDirectoryKey,
     );
     await _createDirectoryTreeWithoutLinks(
-      sessionRoot,
+      artifactRoot,
       snapshotDirectoryRelative,
     );
 
@@ -126,12 +127,12 @@ final class AgentHandoffArtifactLedger {
       snapshotDirectoryRelative.replaceAll(r'\', '/'),
       snapshotName,
     );
-    final snapshotPath = p.join(sessionRoot, snapshotRelative);
+    final snapshotPath = p.join(artifactRoot, snapshotRelative);
     final snapshot = File(snapshotPath);
     try {
       await source.copy(snapshot.path);
       final stored = await _resolveRegularFileWithoutLinks(
-        sessionRoot,
+        artifactRoot,
         snapshotRelative,
       );
       final storedDigest = await _sha256File(stored);
@@ -207,10 +208,8 @@ final class AgentHandoffArtifactLedger {
     if (relative is! String) {
       throw const FormatException('agent_artifact_record_invalid');
     }
-    final sessionRoot = p.normalize(
-      await Directory(_paths.sessionHostDir).resolveSymbolicLinks(),
-    );
-    final file = await _resolveRegularFileWithoutLinks(sessionRoot, relative);
+    final artifactRoot = await _ensureArtifactRoot();
+    final file = await _resolveRegularFileWithoutLinks(artifactRoot, relative);
     final fileHash = await _sha256File(file);
     if (await file.length() != reference.sizeBytes ||
         'sha256:' + fileHash != reference.sha256) {
@@ -260,9 +259,7 @@ final class AgentHandoffArtifactLedger {
   Future<void> discardHandoff({required String handoffId}) async {
     _validateOwner(handoffId);
     final rows = await _store.listByKind(storageKind);
-    final sessionRoot = p.normalize(
-      await Directory(_paths.sessionHostDir).resolveSymbolicLinks(),
-    );
+    final artifactRoot = await _ensureArtifactRoot();
     for (final row in rows) {
       if (row.payload['conversation_id'] != _conversationId ||
           row.payload['handoff_id'] != handoffId) {
@@ -272,7 +269,7 @@ final class AgentHandoffArtifactLedger {
       if (relative is String) {
         try {
           final file = await _resolveRegularFileWithoutLinks(
-            sessionRoot,
+            artifactRoot,
             relative,
           );
           await file.delete();
@@ -350,6 +347,17 @@ final class AgentHandoffArtifactLedger {
       throw const FormatException('agent_artifact_path_escape');
     }
     return File(canonical);
+  }
+
+  Future<String> _ensureArtifactRoot() async {
+    await _artifactRoot.create(recursive: true);
+    final canonical = p.normalize(
+      await _artifactRoot.resolveSymbolicLinks(),
+    );
+    if (canonical.isEmpty) {
+      throw const FormatException('agent_artifact_root_invalid');
+    }
+    return canonical;
   }
 
   static Future<void> _createDirectoryTreeWithoutLinks(

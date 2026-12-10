@@ -64,6 +64,11 @@ class AppDirectories {
   /// Per-conversation session roots: `<appData>/sessions`.
   static Future<Directory> getSessionsDirectory() => _ensureSubdir('sessions');
 
+  /// Verified Agent Handoff snapshots. This root is intentionally outside
+  /// the PRoot workspace, /chat, /skills, and /tmp mounts.
+  static Future<Directory> getAgentHandoffArtifactsDirectory() =>
+      _ensureSubdir('agent-handoff-artifacts');
+
   /// Installed skill bodies: `<appData>/skills`.
   static Future<Directory> getSkillsDirectory() => _ensureSubdir('skills');
   /// Installed Plugin bundles kept inert until a later execution phase.

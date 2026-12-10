@@ -15,6 +15,7 @@ void main() {
   late Directory workspace;
   late Directory session;
   late Directory skills;
+  late Directory artifactRoot;
   late AgentHandoffArtifactLedger ledger;
 
   setUp(() async {
@@ -25,9 +26,11 @@ void main() {
     workspace = Directory(p.join(root.path, 'workspace'));
     session = Directory(p.join(root.path, 'conversation'));
     skills = Directory(p.join(root.path, 'skills'));
+    artifactRoot = Directory(p.join(root.path, 'private-artifacts'));
     await workspace.create(recursive: true);
     await session.create(recursive: true);
     await skills.create(recursive: true);
+    await artifactRoot.create(recursive: true);
     ledger = AgentHandoffArtifactLedger(
       store: ExtensionEntityStore(harness.database),
       paths: WorkspacePaths.sandboxed(
@@ -35,6 +38,7 @@ void main() {
         sessionHostDir: session.path,
         skillsHostDir: skills.path,
       ),
+      artifactRoot: artifactRoot,
       conversationId: 'conversation-1',
     );
   });
@@ -64,6 +68,8 @@ void main() {
       reference: reference,
     );
     expect(await snapshot.readAsString(), 'Original Agent report.');
+    expect(p.isWithin(workspace.path, snapshot.path), isFalse);
+    expect(p.isWithin(session.path, snapshot.path), isFalse);
 
     await source.writeAsString('Changed after publishing.');
     expect(await snapshot.readAsString(), 'Original Agent report.');
