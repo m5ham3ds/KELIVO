@@ -76,6 +76,19 @@ PluginHookManifestBinding _bindingFor({
       ],
     ).bindings.single;
 
+PluginHookRegistration _runtimeRegistration(
+  PluginHookManifestBinding binding, {
+  required PluginHookCallback callback,
+}) =>
+    PluginHookRegistration(
+      pluginId: binding.pluginId,
+      hookId: binding.hookId,
+      sourceDigest: binding.pluginSourceDigest,
+      componentDigest: binding.componentDigest,
+      event: binding.event,
+      callback: callback,
+    );
+
 void main() {
   late BusinessTestHarness harness;
   late ExtensionRegistryRepository registry;
@@ -192,6 +205,180 @@ void main() {
 
     expect(hooks.manifestBindingCount, 0);
     expect(await approvals.listForPlugin('demo-plugin'), isEmpty);
+
+    await lifecycle.dispose();
+  });
+
+  test('disabling a Plugin unregisters its executable Hook callbacks', () async {
+    await registry.upsert(_plugin());
+    final binding = _bindingFor();
+    await approvals.approve(binding);
+
+    final hooks = PluginHookRegistry();
+    final lifecycle = PluginHookManifestLifecycleService(
+      registry: registry,
+      hookRegistry: hooks,
+      approvals: approvals,
+    );
+    await lifecycle.start();
+    await lifecycle.waitForIdle;
+
+    var calls = 0;
+    hooks.register(
+      _runtimeRegistration(
+        binding,
+        callback: (_) async {
+          calls++;
+        },
+      ),
+    );
+    hooks.enable(
+      pluginId: binding.pluginId,
+      hookId: binding.hookId,
+      approvedSourceDigest: binding.pluginSourceDigest,
+      userApproved: true,
+    );
+    final beforeDisable = await hooks.dispatch(
+      PluginHookContext(event: PluginHookEvent.sessionStart),
+    );
+    expect(beforeDisable.succeededCount, 1);
+    expect(calls, 1);
+
+    await registry.transition(
+      kind: 'plugin',
+      id: 'demo-plugin',
+      to: ExtensionLifecycleStatus.disabled,
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await lifecycle.waitForIdle;
+
+    expect(hooks.length, 0);
+    expect(hooks.isEnabled(binding.pluginId, binding.hookId), isFalse);
+    expect(hooks.manifestBindingCount, 0);
+    expect(await approvals.listForPlugin('demo-plugin'), hasLength(1));
+    final afterDisable = await hooks.dispatch(
+      PluginHookContext(event: PluginHookEvent.sessionStart),
+    );
+    expect(afterDisable.results, isEmpty);
+    expect(calls, 1);
+
+    // Re-enabling restores only the inert approved descriptor, never the
+    // removed executable callback.
+    await registry.transition(
+      kind: 'plugin',
+      id: 'demo-plugin',
+      to: ExtensionLifecycleStatus.enabled,
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await lifecycle.waitForIdle;
+    expect(hooks.manifestBindingCount, 1);
+    expect(hooks.length, 0);
+    final afterReenable = await hooks.dispatch(
+      PluginHookContext(event: PluginHookEvent.sessionStart),
+    );
+    expect(afterReenable.results, isEmpty);
+    expect(calls, 1);
+
+    await lifecycle.dispose();
+  });
+
+  test('component digest changes unregister callbacks even when package digest is unchanged', () async {
+    await registry.upsert(_plugin());
+    final binding = _bindingFor();
+    await approvals.approve(binding);
+
+    final hooks = PluginHookRegistry();
+    final lifecycle = PluginHookManifestLifecycleService(
+      registry: registry,
+      hookRegistry: hooks,
+      approvals: approvals,
+    );
+    await lifecycle.start();
+    await lifecycle.waitForIdle;
+
+    var calls = 0;
+    hooks.register(
+      _runtimeRegistration(
+        binding,
+        callback: (_) async {
+          calls++;
+        },
+      ),
+    );
+    hooks.enable(
+      pluginId: binding.pluginId,
+      hookId: binding.hookId,
+      approvedSourceDigest: binding.pluginSourceDigest,
+      userApproved: true,
+    );
+
+    // Only the individual hooks file changed; the package digest is stable.
+    await registry.upsert(
+      _plugin(
+        packageDigest: _digestB,
+        componentDigest: _digestB,
+      ),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await lifecycle.waitForIdle;
+
+    expect(hooks.length, 0);
+    expect(hooks.isEnabled(binding.pluginId, binding.hookId), isFalse);
+    expect(hooks.manifestBindingCount, 0);
+    final dispatch = await hooks.dispatch(
+      PluginHookContext(event: PluginHookEvent.sessionStart),
+    );
+    expect(dispatch.results, isEmpty);
+    expect(calls, 0);
+
+    await lifecycle.dispose();
+  });
+
+  test('revoking Hook consent unregisters the matching runtime callback', () async {
+    await registry.upsert(_plugin());
+    final binding = _bindingFor();
+    await approvals.approve(binding);
+
+    final hooks = PluginHookRegistry();
+    final lifecycle = PluginHookManifestLifecycleService(
+      registry: registry,
+      hookRegistry: hooks,
+      approvals: approvals,
+    );
+    await lifecycle.start();
+    await lifecycle.waitForIdle;
+
+    var calls = 0;
+    hooks.register(
+      _runtimeRegistration(
+        binding,
+        callback: (_) async {
+          calls++;
+        },
+      ),
+    );
+    hooks.enable(
+      pluginId: binding.pluginId,
+      hookId: binding.hookId,
+      approvedSourceDigest: binding.pluginSourceDigest,
+      userApproved: true,
+    );
+
+    await approvals.revoke(
+      pluginId: binding.pluginId,
+      hookId: binding.hookId,
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await lifecycle.waitForIdle;
+
+    expect(hooks.length, 0);
+    expect(hooks.isEnabled(binding.pluginId, binding.hookId), isFalse);
+    expect(hooks.manifestBindingCount, 0);
+    final dispatch = await hooks.dispatch(
+      PluginHookContext(event: PluginHookEvent.sessionStart),
+    );
+    expect(dispatch.results, isEmpty);
+    expect(calls, 0);
 
     await lifecycle.dispose();
   });

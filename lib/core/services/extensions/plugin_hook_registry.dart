@@ -58,12 +58,17 @@ final class PluginHookRegistration {
     required this.callback,
     this.priority = 100,
     this.timeout = const Duration(seconds: 5),
+    this.componentDigest,
     this.failurePolicy = PluginHookFailurePolicy.continueOnError,
   });
 
   final String pluginId;
   final String hookId;
   final String sourceDigest;
+  /// Exact manifest component digest for Plugin-owned callbacks.
+  /// Null is allowed for trusted internal registrations, but such a callback
+  /// cannot survive manifest lifecycle reconciliation.
+  final String? componentDigest;
   final PluginHookEvent event;
   final int priority;
   final Duration timeout;
@@ -227,6 +232,12 @@ final class PluginHookRegistry {
     )) {
       throw const PluginHookRegistryException('hook_source_digest_invalid');
     }
+    if (registration.componentDigest != null &&
+        !RegExp(r'^sha256:[0-9a-f]{64}$').hasMatch(
+          registration.componentDigest!,
+        )) {
+      throw const PluginHookRegistryException('hook_component_digest_invalid');
+    }
     if (registration.priority < -1000 || registration.priority > 1000) {
       throw const PluginHookRegistryException('hook_priority_invalid');
     }
@@ -283,6 +294,56 @@ final class PluginHookRegistry {
     _manifestBindings.removeWhere((_, binding) => binding.pluginId == pluginId);
   }
 
+  /// Removes every executable callback owned by a Plugin as well as its
+  /// inert manifest entries. Persisted user consent is managed separately.
+  /// This is used when the Plugin is disabled, removed, or cannot be verified.
+  void unregisterPlugin(String pluginId) {
+    final keys = _registrations.values
+        .where((registration) => registration.pluginId == pluginId)
+        .map((registration) => registration.key)
+        .toList(growable: false);
+    for (final key in keys) {
+      _enabled.remove(key);
+      _registrations.remove(key);
+    }
+    removeManifestBindingsForPlugin(pluginId);
+  }
+
+  /// Keeps a Plugin callback only while an approved manifest binding matches
+  /// both the package digest and the exact Hook component digest. This method
+  /// never creates callbacks or grants approval.
+  void reconcileRegistrationsForPlugin({
+    required String pluginId,
+    required Iterable<PluginHookManifestBinding> approvedBindings,
+  }) {
+    if (!RegExp(r'^[a-z0-9][a-z0-9._-]{0,127}$').hasMatch(pluginId)) {
+      throw const PluginHookRegistryException('hook_identity_invalid');
+    }
+    final approvedByKey = <String, PluginHookManifestBinding>{};
+    for (final binding in approvedBindings) {
+      binding.validate();
+      if (binding.pluginId != pluginId ||
+          approvedByKey.containsKey(binding.key)) {
+        throw const PluginHookRegistryException('hook_manifest_binding_owner');
+      }
+      approvedByKey[binding.key] = binding;
+    }
+
+    final staleKeys = _registrations.values
+        .where((registration) => registration.pluginId == pluginId)
+        .where((registration) {
+          final binding = approvedByKey[registration.key];
+          return binding == null ||
+              binding.pluginSourceDigest != registration.sourceDigest ||
+              binding.componentDigest != registration.componentDigest;
+        })
+        .map((registration) => registration.key)
+        .toList(growable: false);
+    for (final key in staleKeys) {
+      _enabled.remove(key);
+      _registrations.remove(key);
+    }
+  }
 
   /// Enables a registration only after an explicit approval and exact digest
   /// comparison. A changed Plugin source invalidates the old approval.

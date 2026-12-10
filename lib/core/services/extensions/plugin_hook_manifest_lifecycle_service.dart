@@ -106,14 +106,14 @@ final class PluginHookManifestLifecycleService {
     for (final pluginId in affectedIds) {
       final plugin = byId[pluginId];
       if (plugin == null) {
-        _hookRegistry.removeManifestBindingsForPlugin(pluginId);
+        _hookRegistry.unregisterPlugin(pluginId);
         staleApprovals.addAll(
           approvals.where((approval) => approval.pluginId == pluginId),
         );
         continue;
       }
       if (plugin.status != ExtensionLifecycleStatus.enabled) {
-        _hookRegistry.removeManifestBindingsForPlugin(pluginId);
+        _hookRegistry.unregisterPlugin(pluginId);
         continue;
       }
 
@@ -141,12 +141,16 @@ final class PluginHookManifestLifecycleService {
             staleApprovals.add(approval);
           }
         }
+        _hookRegistry.reconcileRegistrationsForPlugin(
+          pluginId: pluginId,
+          approvedBindings: approvedBindings,
+        );
         _hookRegistry.replaceManifestBindingsForPlugin(
           pluginId: pluginId,
           bindings: approvedBindings,
         );
       } on Object {
-        _hookRegistry.removeManifestBindingsForPlugin(pluginId);
+        _hookRegistry.unregisterPlugin(pluginId);
       }
     }
 
@@ -183,7 +187,7 @@ final class PluginHookManifestLifecycleService {
 
   void _clearKnownBindings() {
     for (final pluginId in _knownPluginIds) {
-      _hookRegistry.removeManifestBindingsForPlugin(pluginId);
+      _hookRegistry.unregisterPlugin(pluginId);
     }
     _knownPluginIds.clear();
   }
