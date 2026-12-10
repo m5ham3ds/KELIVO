@@ -49,6 +49,8 @@ import '../../../core/services/extensions/agent_execution_tools.dart';
 import '../../../core/services/agents/agent_executor.dart';
 import '../../../core/services/agents/agent_handoff_artifact_ledger.dart';
 import '../../../core/services/extensions/plugin_hook_registry.dart';
+import '../../../core/services/extensions/plugin_hook_approval_repository.dart';
+import '../../../core/services/extensions/plugin_hook_runtime_service.dart';
 import '../../../core/services/extensions/skill_composition_tools.dart';
 import '../../../core/services/packages/package_manager_service.dart';
 import '../../../core/services/packages/package_manager_tools.dart';
@@ -841,6 +843,150 @@ class ToolHandlerService {
     }
 
     final workspaceTools = workspaceContext == null ? null : _workspaceTools();
+
+    // External Plugin Hooks are scoped to this captured generation so their
+    // callbacks cannot inherit a different conversation or MCP route snapshot.
+    ExtensionRegistryRepository? hookExtensionRegistry;
+    ExtensionEntityStore? hookEntityStore;
+    try {
+      hookExtensionRegistry = contextProvider.read<ExtensionRegistryRepository>();
+      hookEntityStore = contextProvider.read<ExtensionEntityStore>();
+    } on Object {
+      hookExtensionRegistry = null;
+      hookEntityStore = null;
+    }
+    Future<Directory>? pluginsRootFuture;
+    PluginHookRegistry? generationHookRegistry;
+    PluginHookRuntimeService? generationHookRuntime;
+    Future<void>? hookRuntimeInitialization;
+    var sessionStartDispatched = false;
+
+    Future<void> ensurePluginHookRuntime() async {
+      hookRuntimeInitialization ??= (() async {
+        final extensionRegistry = hookExtensionRegistry;
+        final entityStore = hookEntityStore;
+        if (extensionRegistry == null || entityStore == null) return;
+
+        final hookRegistry = PluginHookRegistry();
+        final runtime = PluginHookRuntimeService(
+          registry: extensionRegistry,
+          approvals: PluginHookApprovalRepository(entityStore),
+          hookRegistry: hookRegistry,
+          pluginsRoot: await (pluginsRootFuture ??=
+              AppDirectories.getPluginsDirectory()),
+          executeMcpTool: (invocation) async {
+            invocation.cancellation.throwIfCancelled();
+            final exposedName = routes.exposedNameForIdentity(
+              serverName: invocation.serverName,
+              toolName: invocation.toolName,
+            );
+            if (exposedName == null) {
+              throw const ToolPermissionException(
+                'plugin_hook_mcp_route_unavailable',
+                'The Hook MCP server/tool is not selected for this conversation.',
+              );
+            }
+
+            final approvalId = 'plugin-hook-' + const Uuid().v4();
+            final hookPermission = permissionFor(exposedName, approvalId);
+            final removeCancellationListener =
+                invocation.cancellation.onCancel(() {
+                  approvalService?.deny(
+                    approvalId,
+                    conversationId: conversationId,
+                    reason: 'plugin_hook_cancelled',
+                  );
+                });
+
+            bool isCurrentMcpToolEnabled() =>
+                toolSvc.isToolEnabledForAssistant(
+                  mcp,
+                  assistantProvider,
+                  assistantId: assistant?.id,
+                  conversation: conversationId == null
+                      ? null
+                      : permissionChat?.getConversation(conversationId),
+                  toolName: exposedName,
+                  routeSnapshot: routes,
+                );
+
+            try {
+              if (!isCurrentMcpToolEnabled()) {
+                throw const ToolPermissionException(
+                  'tool_disabled',
+                  'The MCP tool is not enabled for this conversation.',
+                );
+              }
+              await hookPermission.authorize(
+                needed: true,
+                requireManualApproval: true,
+                arguments: <String, dynamic>{
+                  'plugin_id': invocation.pluginId,
+                  'hook_id': invocation.hookId,
+                  'event': invocation.eventName,
+                  'server_name': invocation.serverName,
+                  'tool_name': invocation.toolName,
+                  'arguments': invocation.arguments,
+                },
+              );
+              invocation.cancellation.throwIfCancelled();
+              hookPermission.check();
+              if (!isCurrentMcpToolEnabled()) {
+                throw const ToolPermissionException(
+                  'tool_disabled',
+                  'The MCP tool was disabled while Hook approval was pending.',
+                );
+              }
+              // Last check after explicit approval, conversation permission and
+              // current route validation, immediately before the MCP side effect.
+              await invocation.verifyCurrent();
+              hookPermission.check();
+              invocation.cancellation.throwIfCancelled();
+              await toolSvc.callToolForAssistant(
+                mcp,
+                assistantProvider,
+                assistantId: assistant?.id,
+                conversation: conversationId == null
+                    ? null
+                    : permissionChat?.getConversation(conversationId),
+                toolName: exposedName,
+                arguments: invocation.arguments,
+                routeSnapshot: routes,
+                reservedNames: BuiltInToolNames.all,
+              );
+            } finally {
+              removeCancellationListener();
+              invocation.cancellation.cancel();
+            }
+          },
+        );
+        await runtime.synchronize();
+        generationHookRegistry = hookRegistry;
+        generationHookRuntime = runtime;
+      })();
+      final initialization = hookRuntimeInitialization;
+      if (initialization != null) {
+        try {
+          await initialization;
+        } on Object {
+          generationHookRegistry = null;
+          generationHookRuntime = null;
+        }
+      }
+    }
+
+    Future<PluginHookDispatchReport?> dispatchPluginHook(
+      PluginHookEvent event,
+      Map<String, Object?> data,
+    ) async {
+      await ensurePluginHookRuntime();
+      final runtime = generationHookRuntime;
+      final registry = generationHookRegistry;
+      if (runtime == null || registry == null || !runtime.isSynchronized) {
+        return null;
+      }
+      return registry.dispatch(PluginHookContext(event: event, data: data));
+    }
 
     late final ToolCallHandler handler;
     handler = (name, args, {toolCallId}) async {
@@ -2624,13 +2770,77 @@ class ToolHandlerService {
         }
       }
 
-      final result = await execute();
-      if (!permission.byFullAccess) return result;
-      final client = ClientToolResult.fromHandler(result);
-      return ClientToolResult(
-        client.content,
-        metadata: {...?client.metadata, 'toolPermission': 'fullAccess'},
-      );
+      try {
+        if (!sessionStartDispatched) {
+          sessionStartDispatched = true;
+          try {
+            await dispatchPluginHook(
+              PluginHookEvent.sessionStart,
+              const <String, Object?>{},
+            );
+          } on Object {
+            // SessionStart telemetry cannot block the user's first tool call.
+          }
+        }
+        final beforeReport = await dispatchPluginHook(
+          PluginHookEvent.beforeTool,
+          <String, Object?>{'tool_name': name},
+        );
+        if (beforeReport != null &&
+            (beforeReport.aborted || beforeReport.failedCount > 0 || beforeReport.timedOutCount > 0)) {
+          return ClientToolResult(
+            _toolError(
+              error: 'plugin_hook_before_tool_blocked',
+              message:
+                  'An approved Plugin Hook could not complete; the requested tool was not executed.',
+              tool: name,
+            ),
+            metadata: <String, Object?>{
+              'pluginHookBlocked': true,
+              'failedHooks': beforeReport.failedCount,
+              'timedOutHooks': beforeReport.timedOutCount,
+            },
+          );
+        }
+
+        final result = await execute();
+        try {
+          await dispatchPluginHook(
+            PluginHookEvent.afterTool,
+            <String, Object?>{
+              'tool_name': name,
+              'status': 'returned',
+            },
+          );
+        } on Object {
+          // A post-tool Hook cannot retroactively fail a completed tool call.
+        }
+        if (!permission.byFullAccess) return result;
+        final client = ClientToolResult.fromHandler(result);
+        return ClientToolResult(
+          client.content,
+          metadata: {...?client.metadata, 'toolPermission': 'fullAccess'},
+        );
+      } on ToolPermissionException catch (error) {
+        return ClientToolResult(
+          _toolError(
+            error: error.code,
+            message: error.message,
+            tool: name,
+          ),
+          metadata: <String, Object?>{'toolPermissionError': error.code},
+        );
+      } on Object {
+        return ClientToolResult(
+          _toolError(
+            error: 'plugin_hook_dispatch_failed',
+            message:
+                'The approved Plugin Hook runtime failed safely; the tool was not executed.',
+            tool: name,
+          ),
+          metadata: const <String, Object?>{'pluginHookBlocked': true},
+        );
+      }
     };
     return handler;
   }

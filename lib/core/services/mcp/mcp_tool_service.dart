@@ -36,6 +36,20 @@ class McpToolRouteSnapshot {
   }
 
   bool containsExposedName(String name) => _find(name) != null;
+
+  /// Resolves the exact server/tool identity captured for this generation.
+  /// Ambiguous names fail closed instead of choosing an arbitrary route.
+  String? exposedNameForIdentity({
+    required String serverName,
+    required String toolName,
+  }) {
+    final matches = _routes.where(
+      (route) =>
+          route.server.name == serverName && route.tool.name == toolName,
+    );
+    if (matches.length != 1) return null;
+    return matches.single.exposedName;
+  }
 }
 
 class McpToolService extends ChangeNotifier {

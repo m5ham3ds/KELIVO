@@ -204,6 +204,10 @@ final class PluginHookRegistry {
 
   int get manifestBindingCount => _manifestBindings.length;
 
+  Set<String> get allManifestPluginIds => Set<String>.unmodifiable(
+    _manifestBindings.values.map((binding) => binding.pluginId),
+  );
+
   List<PluginHookManifestBinding> manifestBindingsForPlugin(String pluginId) {
     final result = _manifestBindings.values
         .where((binding) => binding.pluginId == pluginId)

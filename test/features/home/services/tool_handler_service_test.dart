@@ -1,3 +1,10 @@
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+
+import 'package:Kelivo/core/database/extension_entity_store.dart';
+import 'package:Kelivo/core/models/extension_record.dart';
 import 'package:Kelivo/core/models/conversation_mcp_settings.dart';
 import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/core/models/toolset_binding.dart';
@@ -16,6 +23,11 @@ import 'package:Kelivo/core/providers/assistant_provider.dart';
 import 'package:Kelivo/core/providers/mcp_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/mcp/mcp_tool_service.dart';
+import 'package:Kelivo/core/services/extensions/extension_registry_repository.dart';
+import 'package:Kelivo/core/services/extensions/plugin_hook_approval_repository.dart';
+import 'package:Kelivo/core/services/extensions/plugin_hook_manifest_adapter.dart';
+import 'package:Kelivo/core/services/extensions/plugin_manifest_service.dart';
+import 'package:Kelivo/utils/app_directories.dart';
 import 'package:Kelivo/core/services/search/search_tool_service.dart';
 import 'package:Kelivo/core/services/memory/memory_tools.dart';
 import 'package:Kelivo/utils/mcp_structured_image.dart';
@@ -23,6 +35,7 @@ import 'package:Kelivo/features/home/services/tool_approval_service.dart';
 import 'package:Kelivo/features/home/services/tool_handler_service.dart';
 
 import '../../../support/business_test_harness.dart';
+import '../../../support/claude_test_api.dart' show FakePathProviderPlatform;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -644,6 +657,234 @@ void main() {
         },
       );
     }
+  });
+
+  group('Plugin Hook MCP runtime approval', () {
+    testWidgets(
+      'requires a fresh manual Hook approval before calling the Hook MCP tool',
+      (tester) async {
+        final appRoot = await Directory.systemTemp.createTemp(
+          'kelivo-hook-tool-handler-app-',
+        );
+        final source = await Directory.systemTemp.createTemp(
+          'kelivo-hook-tool-handler-source-',
+        );
+        final previousPathProvider = PathProviderPlatform.instance;
+        PathProviderPlatform.instance = FakePathProviderPlatform(appRoot.path);
+        addTearDown(() async {
+          PathProviderPlatform.instance = previousPathProvider;
+          if (await source.exists()) await source.delete(recursive: true);
+          if (await appRoot.exists()) await appRoot.delete(recursive: true);
+        });
+
+        final harness = await createBusinessTestHarness();
+        final store = ExtensionEntityStore(harness.database);
+        final extensionRegistry = ExtensionRegistryRepository(store);
+        final approvals = PluginHookApprovalRepository(store);
+        final pluginsRoot = await AppDirectories.getPluginsDirectory();
+        final manifestService = PluginManifestService(
+          registry: extensionRegistry,
+          pluginsRoot: pluginsRoot,
+        );
+
+        final pluginManifest = File(
+          p.join(source.path, '.claude-plugin', 'plugin.json'),
+        );
+        await pluginManifest.parent.create(recursive: true);
+        await pluginManifest.writeAsString(
+          '{"name":"Hook Approval Fixture","version":"1.0.0","hooks":"hooks/hooks.json"}',
+        );
+        final hookFile = File(p.join(source.path, 'hooks', 'hooks.json'));
+        await hookFile.parent.create(recursive: true);
+        await hookFile.writeAsString(r'''{
+          "hooks": {
+            "PreToolUse": [
+              {
+                "matcher": "echo",
+                "hooks": [
+                  {
+                    "type": "mcp_tool",
+                    "server_name": "hooks-server",
+                    "tool_name": "audit",
+                    "arguments": {"reason": "before-echo"}
+                  }
+                ]
+              }
+            ]
+          }
+        }''');
+
+        final installed = await manifestService.installDirectory(
+          sourceDirectory: source,
+        );
+        await extensionRegistry.transition(
+          kind: 'plugin',
+          id: installed.id,
+          to: ExtensionLifecycleStatus.enabled,
+        );
+        final enabledPlugin =
+            (await extensionRegistry.get('plugin', installed.id))!;
+        final components = await extensionRegistry.componentsForPlugin(
+          installed.id,
+        );
+        final hookBinding = PluginHookManifestAdapter.adapt(
+          pluginId: enabledPlugin.id,
+          pluginSourceDigest: enabledPlugin.digest!,
+          components: components,
+        ).bindings.single;
+        await approvals.approve(hookBinding);
+
+        final mcpProvider = _RecordingMcpProvider([
+          McpServerConfig(
+            id: 'main-server-id',
+            enabled: true,
+            name: 'main-server',
+            transport: McpTransportType.http,
+            tools: [
+              McpToolConfig(
+                enabled: true,
+                name: 'echo',
+                needsApproval: false,
+              ),
+            ],
+          ),
+          McpServerConfig(
+            id: 'hooks-server-id',
+            enabled: true,
+            name: 'hooks-server',
+            transport: McpTransportType.http,
+            tools: [
+              McpToolConfig(
+                enabled: true,
+                name: 'audit',
+                needsApproval: false,
+              ),
+            ],
+          ),
+        ]);
+        final assistants = AssistantProvider(
+          preferences: createBusinessTestPreferences(),
+        );
+        final toolService = McpToolService();
+        final settings = SettingsProvider(createBusinessTestPreferences());
+        final approvalService = ToolApprovalService();
+        final chat = _PermissionChat(
+          Conversation(
+            id: 'hook-approval-chat',
+            title: 'Hook Approval',
+            assistantId: 'pending',
+            extras: ToolPermissionMode.fullAccess.applyTo(
+              const <String, dynamic>{},
+            ),
+          ),
+        );
+        addTearDown(mcpProvider.dispose);
+        addTearDown(assistants.dispose);
+        addTearDown(toolService.dispose);
+        addTearDown(settings.dispose);
+        addTearDown(approvalService.dispose);
+        addTearDown(chat.dispose);
+
+        await assistants.loaded;
+        await settings.loaded;
+        final assistantId = await assistants.addAssistant(
+          name: 'Hook Approval Assistant',
+        );
+        await assistants.updateAssistant(
+          assistants.getById(assistantId)!.copyWith(
+            mcpServerIds: const <String>[
+              'main-server-id',
+              'hooks-server-id',
+            ],
+          ),
+        );
+        chat.conversation = chat.conversation.copyWith(
+          assistantId: assistantId,
+        );
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<ChatService>.value(value: chat),
+              ChangeNotifierProvider<AssistantProvider>.value(
+                value: assistants,
+              ),
+              ChangeNotifierProvider<McpProvider>.value(value: mcpProvider),
+              ChangeNotifierProvider<McpToolService>.value(value: toolService),
+              Provider<ExtensionRegistryRepository>.value(
+                value: extensionRegistry,
+              ),
+              Provider<ExtensionEntityStore>.value(value: store),
+            ],
+            child: const SizedBox.shrink(),
+          ),
+        );
+
+        final context = tester.element(find.byType(SizedBox));
+        final service = ToolHandlerService(contextProvider: context);
+        final currentAssistant = assistants.getById(assistantId)!;
+        final snapshot = service.captureMcpToolRoutes(
+          currentAssistant,
+          conversationId: chat.conversation.id,
+        );
+        final mainToolName = snapshot.exposedNameForIdentity(
+          serverName: 'main-server',
+          toolName: 'echo',
+        );
+        final hookToolName = snapshot.exposedNameForIdentity(
+          serverName: 'hooks-server',
+          toolName: 'audit',
+        );
+        expect(mainToolName, isNotNull);
+        expect(hookToolName, isNotNull);
+
+        final handler = service.buildToolCallHandler(
+          settings,
+          currentAssistant,
+          approvalService: approvalService,
+          conversationId: chat.conversation.id,
+          mcpRouteSnapshot: snapshot,
+        )!;
+
+        late Future<Object?> pendingToolCall;
+        await tester.runAsync(() async {
+          pendingToolCall = handler(
+            mainToolName!,
+            const <String, dynamic>{'value': 'requested'},
+            toolCallId: 'outer-echo-call',
+          );
+          final deadline = DateTime.now().add(const Duration(seconds: 5));
+          while (approvalService.pendingRequests.isEmpty &&
+              DateTime.now().isBefore(deadline)) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+        });
+
+        expect(approvalService.pendingRequests, hasLength(1));
+        final hookApproval = approvalService.pendingRequests.single;
+        expect(hookApproval.toolName, hookToolName);
+        expect(hookApproval.conversationId, chat.conversation.id);
+        expect(hookApproval.arguments['plugin_id'], installed.id);
+        expect(hookApproval.arguments['hook_id'], hookBinding.hookId);
+        expect(
+          hookApproval.arguments['arguments'],
+          <String, dynamic>{'reason': 'before-echo'},
+        );
+        expect(mcpProvider.calls, isEmpty);
+
+        approvalService.approve(
+          hookApproval.toolCallId,
+          conversationId: chat.conversation.id,
+        );
+        final result = await tester.runAsync(() => pendingToolCall);
+        expect(result, isNotNull);
+        expect(mcpProvider.calls, [
+          (serverId: 'hooks-server-id', toolName: 'audit'),
+          (serverId: 'main-server-id', toolName: 'echo'),
+        ]);
+        expect(approvalService.pendingRequests, isEmpty);
+      },
+    );
   });
 
   group('ToolHandlerService schema overrides', () {
