@@ -489,7 +489,7 @@ final class PluginHookRuntimeService {
     required Directory root,
     required PluginComponentDescriptor component,
     required PluginHookManifestBinding binding,
-    required List<_McpHookHandler> handlers,
+    required List<_HookHandler> handlers,
     required Set<int> onceInvoked,
     required PluginHookContext context,
   }) async {
@@ -504,28 +504,43 @@ final class PluginHookRuntimeService {
         Duration(milliseconds: handler.timeoutSeconds * 1000 - 100),
         cancellation.cancel,
       );
+      Future<void> verifyCurrent() => _verifyCurrent(
+        root: root,
+        pluginId: plugin.id,
+        packageDigest: binding.pluginSourceDigest,
+        component: component,
+        binding: binding,
+      );
       try {
         cancellation.throwIfCancelled();
-        await _executeMcpTool(
-          PluginHookMcpToolInvocation(
-            pluginId: plugin.id,
-            hookId: binding.hookId,
-            eventName: binding.manifestEventName,
-            serverName: handler.serverName,
-            toolName: handler.toolName,
-            arguments: handler.arguments,
-            cancellation: cancellation,
-            verifyCurrent: () => _verifyCurrent(
-              root: root,
+        if (handler is _McpHookHandler) {
+          await _executeMcpTool(
+            PluginHookMcpToolInvocation(
               pluginId: plugin.id,
-              packageDigest: binding.pluginSourceDigest,
-              component: component,
-              binding: binding,
+              hookId: binding.hookId,
+              eventName: binding.manifestEventName,
+              serverName: handler.serverName,
+              toolName: handler.toolName,
+              arguments: handler.arguments,
+              cancellation: cancellation,
+              verifyCurrent: verifyCurrent,
             ),
-          ),
-        ).timeout(
-          Duration(seconds: handler.timeoutSeconds),
-        );
+          ).timeout(Duration(seconds: handler.timeoutSeconds));
+        } else if (handler is _CommandHookHandler) {
+          final executor = _executeCommand;
+          if (executor == null) continue;
+          await executor(
+            PluginHookCommandInvocation(
+              pluginId: plugin.id,
+              hookId: binding.hookId,
+              eventName: binding.manifestEventName,
+              command: handler.command,
+              timeoutSeconds: handler.timeoutSeconds,
+              cancellation: cancellation,
+              verifyCurrent: verifyCurrent,
+            ),
+          ).timeout(Duration(seconds: handler.timeoutSeconds));
+        }
         cancellation.throwIfCancelled();
       } on TimeoutException {
         cancellation.cancel();
@@ -536,7 +551,6 @@ final class PluginHookRuntimeService {
       }
     }
   }
-
   static bool _matches(String? matcher, PluginHookContext context) {
     final raw = matcher?.trim() ?? '';
     if (raw.isEmpty || raw == '*') return true;
