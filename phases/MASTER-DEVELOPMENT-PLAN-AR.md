@@ -1,7 +1,7 @@
 # KELIVO — الخطة الهندسية الرئيسية v2
 
 
-> **الحالة التنفيذية المرجعية — 9 ديسمبر 2026 / CI #286:** رأس `main` هو `4a2a026bb84ef6d73cf2c2a18d27bcca154b07e3`. اجتاز CI #286 جميع بوابات Android ARM64 audit/build وتقرير Markdown، بما فيها Flutter Analyze وEnvironment lifecycle و83 اختبار Phase 14F عبر 12 ملفاً وAndroid JVM/Robolectric وPhase 13P Emulator E2E. APK ARM64 بُني ورُفع مع SHA-256 `70944d8fd117dbd15527d7b49a1270f3bec46533c0ed5857cecd9e8da0bd580d`. أصلح CI #285 فشل Flutter Analyze الوحيد (استدعاء `_confirmAndCancel` من صفحة Preset دون تعريف في نطاقها) في `4a2a026b`. Phase 14F ما زالت نشطة: Plugin Command integration مع Plugin مثبت، Hook callback runtime الآمن، Artifact Ledger الفعلي، Agent progress UI واختبارات ToolHandler النهائية. اختبار إلغاء Native RootFS extraction اجتاز ضمن Environment lifecycle وAndroid JVM/Robolectric. لا يبدأ 14G قبل قبول 14F. راجع [تقرير CI #286](CI-286-VERIFICATION-AND-ENVIRONMENT-CANCELLATION-2026-12-09-AR.md).
+> **الحالة التنفيذية المرجعية — 11 ديسمبر 2026 / CI #303:** رأس `main` عند التحقق هو `8b4dc77878cbfaad46090585b2d6faa44df31601`. انتهى CI #303 بنجاح في الوظيفتين: Android ARM64 audit/build وتقرير Markdown. اجتاز Flutter Analyze والتوطين وEnvironment lifecycle و14A/14B/14E و14F وGemini/OAuth و14C.4 و13Q/14D STDIO والحزم المحلية وAndroid JVM/Robolectric و13P Emulator. بوابة 14F اجتازت 102 اختباراً عبر 15 ملفاً، واختبارات Tool Registry/ToolHandler اجتازت 110 اختبارات، بما فيها الإلغاء وتعطيل Plugin أثناء انتظار موافقة Hook. APK: 42,067,703 bytes؛ SHA-256 `1a06df23c8d89edf0d7b3ad38a179be81014ade41f0fd64c4d145e9fe4b45834`؛ Artifact ID `16476752027`. **14F ما زالت غير مقبولة نهائياً** لأن Hook runtime الحالي ينفذ `mcp_tool` فقط ويترك Hook `command/http/prompt/agent` خاملة، بينما تنفيذ Hook command عبر Runtime والـapproval والـpermissions ما زال بنداً في نطاق المرحلة. لذلك 14G لم تبدأ. [CI #303](https://github.com/m5ham3ds/KELIVO/actions/runs/48688521981) · [تقرير البناء](https://github.com/m5ham3ds/KELIVO/actions/runs/48688521981/artifacts/16477486322) · [APK](https://github.com/m5ham3ds/KELIVO/actions/runs/48688521981/artifacts/16476752027).
 
 ## منصة وكيل إنتاج فيديو مفتوحة وقابلة للتركيب من خلال المحادثة فقط
 
@@ -1371,46 +1371,43 @@ KELIVO يجب أن يكون **نواة محادثة ووكلاء وإدارة إ
 
 ## Phase 14 — Universal Skills, Plugins, Tools & Agent Orchestration
 
-**الحالة المرجعية — 30 نوفمبر 2026:** Phase 14A–14D مقبولة عبر CI #162/#164/#199/#204، وPhase 14E مقبولة بالكامل عبر CI #233. Phase 14F هي المرحلة النشطة على main؛ 14G–14H لم تبدآ.
+**الحالة المرجعية — 11 ديسمبر 2026 بعد CI #303:** Phase 14A–14D مقبولة عبر CI #162/#164/#199/#204، وPhase 14E مقبولة بالكامل عبر CI #233. Phase 14F هي المرحلة النشطة على `main`؛ 14G–14H لم تبدآ.
 
-### تقدم 14F الفعلي
+### تقدم 14F الفعلي بعد CI #303
 
-- Parser: يقرأ Agent/Command YAML frontmatter بحد أقصى 64 KiB، ويحفظ metadata فقط ولا يخزن body.
-- Agent: AgentExecutor وplugin_agent_list وplugin_agent_execute موصولة بالمحادثة.
-- Trust: فحص Plugin-relative path ورفض symlinks ومطابقة SHA-256 وإعادة تحليل Frontmatter من المصدر.
-- Authorization: الموافقة مستقلة لكل تشغيل حتى Full Access؛ الأدوات الممنوحة تقاطع إعلان Agent مع جلسة الأب، وتزال disallowedTools، وParent Plugin يجب أن يكون enabled.
-- Limits: 25 turn، 64 tool calls، 300 ثانية، 64 KiB للمدخل/المخرج، 256 KiB لملف Agent، و512 KiB إجمالي نواتج الأدوات.
-- Handoff: AgentHandoffEnvelope schema v1 مع hashes وحالات outcome ومراجع Artifacts، محفوظ في بنية ToolCall الموجودة.
-- Cancellation: إلغاء Agent يرسل إلغاء طلب النموذج ويرتبط بإلغاء Generation الأب.
-- لا يوجد nested Agent spawn؛ Hooks وPlugin Commands لا تزال metadata/inspect-only ولا تنفذ.
+- Plugin Commands: `PluginCommandRuntime` يتحقق من Plugin enabled وملف Command المثبت ومساره وبصمته ورفض symlinks؛ مسار المحادثة يعيد التحقق من البصمة قبل إدخال prompt للنموذج. اختبارات مثبت/معطل/ملف متغير/symlink اجتازت.
+- Agent: `AgentExecutor` موصول بالمحادثة عبر Parent Tool Gateway، مع تقاطع allowlist، ومنع privilege escalation وnested spawn، وحدود turn/tool/time/output، وموافقة مستقلة وإلغاء مربوط بالـGeneration الأب.
+- Handoff / Artifacts: `AgentHandoffEnvelope` schema v1 محفوظ مع ToolCall؛ `AgentHandoffArtifactLedger` ينشئ لقطات غير قابلة للتغيير بنطاق المحادثة/المهمة ويتحقق من المسار وSHA-256 عند القراءة، ويرفض traversal وsymlink. واجهة Handoff تعرض النتيجة الآمنة ومقاييس التقدم دون كشف المهمة أو الأسرار.
+- Hooks: Hook Registry وmanifest lifecycle ومخزن موافقات دائم مرتبط ببصمتي Plugin وHook تعمل. Runtime الحالي يشغل معالجات `mcp_tool` فقط عبر موافقة يدوية جديدة وMCP route/permission checks وإعادة التحقق قبل الأثر الجانبي. اختبار ToolHandler يتحقق من أن الإلغاء وتعطيل Plugin أثناء انتظار الموافقة يمنعان نداء MCP.
+- **القيد المتبقي:** `command/http/prompt/agent` Hook handler types ما زالت inert. خصوصاً تنفيذ Hook `command` عبر Runtime وapproval وpermission gateway ليس موجوداً بعد، وهو مطلب صريح في نطاق 14F. لذلك لا تُقبل المرحلة نهائياً رغم نجاح CI.
 
-### دليل CI الأخير
+### دليل CI #303
 
-[CI #247](https://github.com/m5ham3ds/KELIVO/actions/runs/46506189049) على `main` commit `79ba6507ff7d996e8d09e30c33534896cd439f15`، بتاريخ 30 نوفمبر 2026:
-- خطوات خط الأنابيب الأساسية: 37/37 ناجحة؛ ووظيفة التقرير اكتملت بنجاح.
-- Flutter Analyze وEnvironment lifecycle وPhase 14A/14B/14E: نجاح.
-- Phase 14F descriptors + Structured Handoff + Plugin manifest: **27 اختباراً ناجحاً** (6 + 12 + 9).
-- Gemini/OAuth و14C.4 Remote Skills و13Q/14D real STDIO: نجاح.
-- Android JVM/Robolectric و13P Emulator E2E وARM64 Release APK: نجاح.
-- APK: 41,976,783 bytes؛ SHA-256 `f5004b0c2853a59371afb54bae00f5aa26d286d10521bb07e57c45aa2567ed23`؛ Artifact ID `15422942162`.
-- [Build report](https://github.com/m5ham3ds/KELIVO/actions/runs/46506189049/artifacts/15423361783).
+[CI #303](https://github.com/m5ham3ds/KELIVO/actions/runs/48688521981) اكتمل بنجاح على الالتزام `8b4dc77878cbfaad46090585b2d6faa44df31601` في `main` بتاريخ 11 ديسمبر 2026. الوظيفتان Android ARM64 audit/build وتقرير Markdown انتهتا بـ`success`، دون أي خطوة فاشلة.
 
-**حد الدليل:** اختبارات 14F في #247 غطت descriptors وHandoff model serialization وPlugin inventory، ولم تستدعِ `AgentExecutor.execute` في runtime. لم تُقبل بعد Hooks وPlugin Commands/Hook commands أو Agent progress UI وArtifact Ledger integration. لذلك لا تزال 14F مفتوحة، ويظل بدء 14G محظوراً حتى استيفاء بوابة القبول الكاملة.
+- Flutter Analyze والتوطين العربي وEnvironment install lifecycle: نجاح.
+- 14A و14B و14F descriptors/runtime و14E Tool Registry/Toolsets وGemini/OAuth و14C.4 Remote Skills و13Q/14D real STDIO والحزم المحلية: نجاح.
+- بوابة 14F: **102 اختباراً عبر 15 ملفاً**.
+- بوابة Tool Registry/ToolHandler: **110 اختبارات**؛ تشمل اختبار الموافقة اليدوية على Hook مع الإلغاء وتعطيل Plugin أثناء الانتظار.
+- Android JVM/Robolectric: `BUILD SUCCESSFUL`; Phase 13P Emulator E2E: نجاح.
+- APK ARM64 release: 42,067,703 bytes؛ SHA-256 `1a06df23c8d89edf0d7b3ad38a179be81014ade41f0fd64c4d145e9fe4b45834`; Artifact ID `16476752027`.
+- [تقرير البناء](https://github.com/m5ham3ds/KELIVO/actions/runs/48688521981/artifacts/16477486322) · [APK](https://github.com/m5ham3ds/KELIVO/actions/runs/48688521981/artifacts/16476752027) · [Raw diagnostics](https://github.com/m5ham3ds/KELIVO/actions/runs/48688521981/artifacts/16477276330).
+
+**حدود التحقق:** هذا workflow لا يشغّل كامل Flutter root unit/widget suite ولا جميع runners التاريخية 13E–13O. كما أن APK CI بلا `android/key.properties` ثابت ليس دليلاً على توقيع ترقية متجر أو إمكانية التحديث فوق تثبيت سابق.
 
 ### ما تبقى لإغلاق 14F
 
-1. إضافة اختبارات runtime مستقلة لـAgentExecutor وStructured Handoff: الموافقة، Plugin enabled/disabled، مصدر digest، tool allowlist، منع privilege escalation، limits، timeout، cancellation، errors، ورفض nested spawn.
-2. إنشاء Hook registry typed للأحداث المسموحة، بترتيب حتمي وtimeouts وسياسة failure isolation، مع Hooks معطلة افتراضياً.
-3. إضافة manifest/approval gates لأوامر Plugin وHook commands وربطها بـRuntime الموجود؛ لا child process اعتباطي.
-4. ربط تقدم Agent وأحداث الجولات والأدوات بدورة المحادثة، ثم ربط Artifact references بالـArtifact Ledger الحقيقي.
-5. تشغيل بوابات CI المتخصصة ومراجعة Android ARM64 وسجلاتها قبل إعلان القبول.
+1. تنفيذ Hook `command` ضمن Runtime مقيد، مع تحقق Plugin/component digest، وموافقة يدوية لكل تنفيذ حتى في Full Access، وتطبيق Parent permission gateway وcancellation/timeout؛ دون shell string حر أو child process اعتباطي.
+2. إضافة اختبارات إيجابية وسلبية لـHook command: approval/deny، تغيّر المصدر أو تعطيل Plugin أثناء الموافقة، إلغاء/timeout، منع recursion، وعدم تجاوز صلاحيات الأب. تبقى handler types غير المدعومة inert.
+3. اختبار تكامل نهائي يربط AgentExecutor وArtifact Ledger من نشر الملف حتى resolve والتحقق من digest في مسار Handoff، إن لم تغطِّه الاختبارات الحالية كوحدة واحدة.
+4. إعادة تشغيل CI على التغييرات وإصدار قرار قبول صريح بعد إغلاق هذه البنود.
 
 ### ما بعد 14F
 
-- **14G:** Generic HTTP/API Connectors وSkill Workflows، ولا تبدأ قبل قبول 14F.
-- **14H:** Android hardening وcompatibility وrelease acceptance، بعد 14G وفق الاعتماديات المحددة بالخطة.
+- **14G:** Generic HTTP/API Connectors وSkill Workflows؛ لا تبدأ قبل قبول 14F.
+- **14H:** Android hardening وcompatibility وrelease acceptance بعد 14G.
 
-**قرار الاستمرار:** العمل التالي يبقى داخل Phase 14F وعلى main فقط. لا تُنشأ فروع إضافية ولا تُعلن المرحلة مكتملة اعتماداً على Parser أو نجاح APK وحدهما.
+**قرار الاستمرار:** CI #303 ناجح، لكن العمل التالي يبقى داخل Phase 14F لإكمال Hook command runtime. لا يُفتح 14G ولا يُنشأ أي فرع غير `main` قبل استيفاء نطاق القبول الكامل.
 
 ## تقرير حالة المستودع
 
