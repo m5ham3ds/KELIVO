@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -39,7 +40,8 @@ void main() {
             },
             {
               "type": "command",
-              "command": "touch /tmp/kelivo-hook-command-must-not-run"
+              "command": "touch /tmp/kelivo-hook-command-must-not-run",
+              "timeout": 1
             }
           ]
         }
@@ -213,7 +215,7 @@ void main() {
     expect(commands.single.command, 'touch /tmp/kelivo-hook-command-must-not-run');
     expect(commands.single.pluginId, plugin.id);
     expect(commands.single.eventName, 'PreToolUse');
-    expect(commands.single.timeoutSeconds, 30);
+    expect(commands.single.timeoutSeconds, 1);
     expect(File('/tmp/kelivo-hook-command-must-not-run').existsSync(), isFalse);
   });
 
@@ -244,6 +246,94 @@ void main() {
     );
     expect(report.failedCount, 1);
     expect(sideEffects, 0);
+  });
+
+  test('command handler fails closed when its Plugin is disabled before the side effect', () async {
+    await approveCurrentBindings();
+    final hookRegistry = PluginHookRegistry();
+    var sideEffects = 0;
+    final runtime = makeRuntime(
+      hookRegistry,
+      (_) async {},
+      commandExecutor: (invocation) async {
+        await registry.transition(
+          kind: 'plugin',
+          id: plugin.id,
+          to: ExtensionLifecycleStatus.disabled,
+        );
+        await invocation.verifyCurrent();
+        sideEffects++;
+      },
+    );
+    await runtime.synchronize();
+    final report = await hookRegistry.dispatch(
+      PluginHookContext(
+        event: PluginHookEvent.beforeTool,
+        data: const <String, Object?>{'tool_name': 'Edit'},
+      ),
+    );
+    expect(report.failedCount, 1);
+    expect(sideEffects, 0);
+  });
+
+  test('command timeout cancels the in-flight Hook invocation', () async {
+    await approveCurrentBindings();
+    final hookRegistry = PluginHookRegistry();
+    final cancellationObserved = Completer<void>();
+    final runtime = makeRuntime(
+      hookRegistry,
+      (_) async {},
+      commandExecutor: (invocation) async {
+        final removeListener = invocation.cancellation.onCancel(() {
+          if (!cancellationObserved.isCompleted) cancellationObserved.complete();
+        });
+        try {
+          await cancellationObserved.future;
+        } finally {
+          removeListener();
+        }
+      },
+    );
+    await runtime.synchronize();
+    final report = await hookRegistry.dispatch(
+      PluginHookContext(
+        event: PluginHookEvent.beforeTool,
+        data: const <String, Object?>{'tool_name': 'Edit'},
+      ),
+    );
+    expect(cancellationObserved.isCompleted, isTrue);
+    expect(report.failedCount, 1);
+  });
+
+  test('command handlers cannot recursively dispatch another Hook event', () async {
+    await approveCurrentBindings();
+    final hookRegistry = PluginHookRegistry();
+    var recursionBlocked = false;
+    final runtime = makeRuntime(
+      hookRegistry,
+      (_) async {},
+      commandExecutor: (invocation) async {
+        try {
+          await hookRegistry.dispatch(
+            PluginHookContext(
+              event: PluginHookEvent.beforeTool,
+              data: const <String, Object?>{'tool_name': 'Edit'},
+            ),
+          );
+        } on PluginHookRegistryException catch (error) {
+          recursionBlocked = error.code == 'hook_recursive_dispatch_blocked';
+        }
+      },
+    );
+    await runtime.synchronize();
+    final report = await hookRegistry.dispatch(
+      PluginHookContext(
+        event: PluginHookEvent.beforeTool,
+        data: const <String, Object?>{'tool_name': 'Edit'},
+      ),
+    );
+    expect(report.succeededCount, 1);
+    expect(recursionBlocked, isTrue);
   });
 
   test('does not register callbacks until exact current digests are approved', () async {

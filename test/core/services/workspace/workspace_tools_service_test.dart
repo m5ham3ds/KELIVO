@@ -682,6 +682,46 @@ void main() {
       expect(metaOf(result).status, 'ok');
     });
 
+    test('Hook command denial prevents integrity callback and runtime start', () async {
+      final runtime = _ProotRuntime();
+      final tools = service(runtime: runtime);
+      final approval = _RecordingApproval()..allow = false;
+      var integrityChecked = false;
+      final result = await tools.handle(
+        ctx(sandboxed: true, fullAccess: true, status: const RuntimeStatus(ready: true, engine: 'proot', sandboxed: true)),
+        'shell',
+        {'command': 'echo hook', 'timeout_seconds': 30},
+        toolCallId: 'plugin-hook-command-denied-test',
+        approvalService: approval,
+        forceManualApproval: true,
+        requireSandboxedProot: true,
+        beforeExecute: () async { integrityChecked = true; },
+      );
+      expect(approval.calls, 1);
+      expect(metaOf(result).status, isNot('ok'));
+      expect(integrityChecked, isFalse);
+    });
+
+    test('Hook command refuses a sandbox that is not PRoot', () async {
+      final runtime = _SandboxedRuntime();
+      final tools = service(runtime: runtime);
+      final approval = _RecordingApproval();
+      var integrityChecked = false;
+      final result = await tools.handle(
+        ctx(sandboxed: true, fullAccess: true, status: const RuntimeStatus(ready: true, engine: 'fake', sandboxed: true)),
+        'shell',
+        {'command': 'echo hook'},
+        toolCallId: 'plugin-hook-command-no-proot-test',
+        approvalService: approval,
+        forceManualApproval: true,
+        requireSandboxedProot: true,
+        beforeExecute: () async { integrityChecked = true; },
+      );
+      expect(metaOf(result).code, 'environment_not_ready');
+      expect(approval.calls, 0);
+      expect(integrityChecked, isFalse);
+    });
+
     test('environment_not_ready when runtime is null', () async {
       final tools = service(registerRuntime: false);
       final result = await tools.handle(
