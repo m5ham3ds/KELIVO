@@ -50,6 +50,12 @@ class _RecordingApproval extends ToolApprovalService {
   }
 }
 
+class _ProotRuntime extends FakeWorkspaceRuntime {
+  @override
+  Future<RuntimeStatus> status() async =>
+      const RuntimeStatus(ready: true, engine: 'proot', sandboxed: true);
+}
+
 class _SandboxedRuntime extends FakeWorkspaceRuntime {
   @override
   Future<RuntimeStatus> status() async {
@@ -634,6 +640,47 @@ void main() {
         expect(File(p.join(workspaceDir.path, 'new.txt')).existsSync(), isTrue);
       },
     );
+
+    test('Hook policy forces a fresh manual approval in Full Access before execution', () async {
+      final runtime = _ProotRuntime();
+      runtime.enqueueNext([
+        const CommandExited(
+          exitCode: 0,
+          timedOut: false,
+          cancelled: false,
+          interrupted: false,
+          duration: Duration.zero,
+        ),
+      ]);
+      final tools = service(runtime: runtime);
+      final approval = _RecordingApproval();
+      var integrityChecked = false;
+      final result = await tools.handle(
+        ctx(
+          sandboxed: true,
+          fullAccess: true,
+          status: const RuntimeStatus(ready: true, engine: 'proot', sandboxed: true),
+        ),
+        'shell',
+        {
+          'command': 'echo hook',
+          'timeout_seconds': 30,
+          'plugin_id': 'fixture-plugin',
+          'hook_id': 'fixture-hook',
+        },
+        toolCallId: 'plugin-hook-command-test',
+        approvalService: approval,
+        forceManualApproval: true,
+        requireSandboxedProot: true,
+        includeConfiguredEnvironment: false,
+        allowRuntimeProfiles: false,
+        beforeExecute: () async { integrityChecked = true; },
+      );
+      expect(approval.calls, 1);
+      expect(approval.lastName, 'shell');
+      expect(integrityChecked, isTrue);
+      expect(metaOf(result).status, 'ok');
+    });
 
     test('environment_not_ready when runtime is null', () async {
       final tools = service(registerRuntime: false);

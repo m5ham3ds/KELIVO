@@ -30,6 +30,7 @@ import '../../../core/providers/tts_provider.dart';
 import '../../../core/providers/workspace_provider.dart';
 import '../../../core/services/api/builtin_tools.dart' as native_tools;
 import '../../../core/services/api/chat_api_service.dart';
+import '../../../core/services/api/tool_call_cancellation.dart';
 import '../../../core/services/api/json_schema_utils.dart';
 import '../../../core/services/api/request_image_context.dart';
 import '../../../core/services/browser/browser_tools_service.dart';
@@ -958,6 +959,84 @@ class ToolHandlerService {
               // The PluginHookRuntimeService owns this cancellation token and
               // cancels it after the callback returns. Only detach our bridge.
               removeCancellationListener();
+            }
+          },
+          executeCommand: (invocation) async {
+            final hookWorkspace = workspaceContext;
+            final hookTools = workspaceTools;
+            if (hookWorkspace == null ||
+                hookTools == null ||
+                !hookWorkspace.hasReadyProotRuntime ||
+                !hookWorkspace.workspace.isToolEnabled('shell')) {
+              throw const PluginHookRuntimeException(
+                'plugin_hook_command_workspace_unavailable',
+              );
+            }
+
+            final commandApprovalId =
+                'plugin-hook-command-' + const Uuid().v4();
+            final parentCancellation = ToolCallCancellation.current;
+            final commandCancelled = Completer<void>();
+            var isCommandCancelled = false;
+            void cancelCommand() {
+              if (isCommandCancelled) return;
+              isCommandCancelled = true;
+              if (!commandCancelled.isCompleted) commandCancelled.complete();
+              approvalService?.deny(
+                commandApprovalId,
+                conversationId: conversationId,
+                reason: 'plugin_hook_command_cancelled',
+              );
+            }
+            final removeHookCancellation =
+                invocation.cancellation.onCancel(cancelCommand);
+            final removeParentCancellation =
+                parentCancellation?.onCancel(cancelCommand);
+            final commandCancellation = ToolCallCancellation(
+              isCancelled: () => isCommandCancelled,
+              cancelled: commandCancelled.future,
+            );
+            try {
+              invocation.cancellation.throwIfCancelled();
+              parentCancellation?.throwIfCancelled();
+              final result = await commandCancellation.run(
+                () => hookTools.handle(
+                  hookWorkspace,
+                  'shell',
+                  <String, dynamic>{
+                    'command': invocation.command,
+                    'timeout_seconds': invocation.timeoutSeconds,
+                    'plugin_id': invocation.pluginId,
+                    'hook_id': invocation.hookId,
+                    'hook_event': invocation.eventName,
+                  },
+                  toolCallId: commandApprovalId,
+                  approvalService: approvalService,
+                  conversationId: conversationId,
+                  forceManualApproval: true,
+                  requireSandboxedProot: true,
+                  includeConfiguredEnvironment: false,
+                  allowRuntimeProfiles: false,
+                  beforeExecute: () async {
+                    invocation.cancellation.throwIfCancelled();
+                    parentCancellation?.throwIfCancelled();
+                    await invocation.verifyCurrent();
+                    invocation.cancellation.throwIfCancelled();
+                    parentCancellation?.throwIfCancelled();
+                  },
+                ),
+              );
+              invocation.cancellation.throwIfCancelled();
+              parentCancellation?.throwIfCancelled();
+              final metadata = (result as dynamic).metadata;
+              if (metadata is! Map || metadata['status'] != 'ok') {
+                throw const PluginHookRuntimeException(
+                  'plugin_hook_command_execution_failed',
+                );
+              }
+            } finally {
+              removeHookCancellation();
+              removeParentCancellation?.call();
             }
           },
         );

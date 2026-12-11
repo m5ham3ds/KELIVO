@@ -118,14 +118,16 @@ void main() {
 
   PluginHookRuntimeService makeRuntime(
     PluginHookRegistry hookRegistry,
-    Future<void> Function(PluginHookMcpToolInvocation) executor,
-  ) {
+    Future<void> Function(PluginHookMcpToolInvocation) executor, {
+    PluginHookCommandExecutor? commandExecutor,
+  }) {
     return PluginHookRuntimeService(
       registry: registry,
       approvals: approvals,
       hookRegistry: hookRegistry,
       pluginsRoot: pluginsRoot,
       executeMcpTool: executor,
+      executeCommand: commandExecutor,
     );
   }
 
@@ -182,6 +184,66 @@ void main() {
     expect(after.succeededCount, 1);
     expect(invocations, hasLength(2));
     expect(invocations.last.toolName, 'record');
+  });
+
+  test('executes an approved command only through the injected runtime adapter', () async {
+    await approveCurrentBindings();
+    final hookRegistry = PluginHookRegistry();
+    final commands = <PluginHookCommandInvocation>[];
+    final runtime = makeRuntime(
+      hookRegistry,
+      (_) async {},
+      commandExecutor: (invocation) async {
+        invocation.cancellation.throwIfCancelled();
+        await invocation.verifyCurrent();
+        commands.add(invocation);
+      },
+    );
+    await runtime.synchronize();
+    expect(commands, isEmpty);
+    expect(hookRegistry.length, 2);
+    final report = await hookRegistry.dispatch(
+      PluginHookContext(
+        event: PluginHookEvent.beforeTool,
+        data: const <String, Object?>{'tool_name': 'Edit'},
+      ),
+    );
+    expect(report.succeededCount, 1);
+    expect(commands, hasLength(1));
+    expect(commands.single.command, 'touch /tmp/kelivo-hook-command-must-not-run');
+    expect(commands.single.pluginId, plugin.id);
+    expect(commands.single.eventName, 'PreToolUse');
+    expect(commands.single.timeoutSeconds, 30);
+    expect(File('/tmp/kelivo-hook-command-must-not-run').existsSync(), isFalse);
+  });
+
+  test('command adapter fails closed if the Plugin changes before execution', () async {
+    await approveCurrentBindings();
+    final hookRegistry = PluginHookRegistry();
+    var sideEffects = 0;
+    final runtime = makeRuntime(
+      hookRegistry,
+      (_) async {},
+      commandExecutor: (invocation) async {
+        final installedHook = File(
+          p.join(pluginsRoot.path, plugin.id, 'hooks', 'hooks.json'),
+        );
+        await installedHook.writeAsString(
+          hooksJson.replaceAll('safe-server', 'changed-server'),
+        );
+        await invocation.verifyCurrent();
+        sideEffects++;
+      },
+    );
+    await runtime.synchronize();
+    final report = await hookRegistry.dispatch(
+      PluginHookContext(
+        event: PluginHookEvent.beforeTool,
+        data: const <String, Object?>{'tool_name': 'Edit'},
+      ),
+    );
+    expect(report.failedCount, 1);
+    expect(sideEffects, 0);
   });
 
   test('does not register callbacks until exact current digests are approved', () async {

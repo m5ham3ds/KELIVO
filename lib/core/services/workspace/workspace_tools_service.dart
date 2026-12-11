@@ -653,9 +653,15 @@ class WorkspaceToolsService {
     required String toolCallId,
     ToolApprovalService? approvalService,
     String? conversationId,
+    bool forceManualApproval = false,
+    bool requireSandboxedProot = false,
+    bool includeConfiguredEnvironment = true,
+    bool allowRuntimeProfiles = true,
+    Future<void> Function()? beforeExecute,
   }) async {
-    final environment =
-        await loadEnvironment?.call() ?? EnvironmentExecutionConfig();
+    final environment = includeConfiguredEnvironment
+        ? await loadEnvironment?.call() ?? EnvironmentExecutionConfig()
+        : EnvironmentExecutionConfig();
     final redactor = EnvironmentOutputRedactor(environment);
     final id = conversationId ?? ctx.conversationId;
     final access = WorkspaceFileAccess(
@@ -693,6 +699,10 @@ class WorkspaceToolsService {
       conversationId: conversationId,
       environment: environment.variables,
       access: access,
+      forceManualApproval: forceManualApproval,
+      requireSandboxedProot: requireSandboxedProot,
+      allowRuntimeProfiles: allowRuntimeProfiles,
+      beforeExecute: beforeExecute,
     );
     final client = ClientToolResult.fromHandler(result);
     return redactor.redact(
@@ -715,6 +725,10 @@ class WorkspaceToolsService {
     String? conversationId,
     required Map<String, String> environment,
     required WorkspaceFileAccess access,
+    required bool forceManualApproval,
+    required bool requireSandboxedProot,
+    required bool allowRuntimeProfiles,
+    required Future<void> Function()? beforeExecute,
   }) async {
     if (ctx.skillsOnly && name != 'read_file') {
       return _errorResult(
@@ -744,6 +758,10 @@ class WorkspaceToolsService {
             approvalService: approvalService,
             conversationId: conversationId,
             environment: environment,
+            forceManualApproval: forceManualApproval,
+            requireSandboxedProot: requireSandboxedProot,
+            allowRuntimeProfiles: allowRuntimeProfiles,
+            beforeExecute: beforeExecute,
           );
         case 'read_file':
           return await _handleReadFile(ctx, args, access);
@@ -893,6 +911,10 @@ class WorkspaceToolsService {
     String? conversationId,
     required Map<String, String> environment,
     required WorkspaceFileAccess access,
+    required bool forceManualApproval,
+    required bool requireSandboxedProot,
+    required bool allowRuntimeProfiles,
+    required Future<void> Function()? beforeExecute,
   }) async {
     const tool = 'shell';
     final cancellation = ToolCallCancellation.current;
@@ -917,11 +939,13 @@ class WorkspaceToolsService {
     }
     final conversationProotReady = status?.ready == true &&
         status?.engine == 'proot' &&
-        status?.sandboxed == true;
+        status?.sandboxed == true &&
+        ctx.paths.sandboxed;
     if (runtime == null ||
         status == null ||
         !status.ready ||
-        (ctx.conversationScoped && !conversationProotReady)) {
+        ((ctx.conversationScoped || requireSandboxedProot) &&
+            !conversationProotReady)) {
       return _errorResult(
         tool: tool,
         error: 'environment_not_ready',
@@ -940,10 +964,10 @@ class WorkspaceToolsService {
     }
 
     final sandboxed = status.sandboxed;
-    final needsApproval = ctx.workspace.shellNeedsApproval || !sandboxed;
-    if (ctx.conversationScoped) {
-      // The mandatory manual approval is requested immediately before run(),
-      // after preflight/path/profile checks, so it is shown exactly once.
+    final needsApproval =
+        ctx.workspace.shellNeedsApproval || !sandboxed || forceManualApproval;
+    if (ctx.conversationScoped || forceManualApproval) {
+      // Manual approval is requested once, immediately before run().
       access.permission.check();
     } else {
       await access.permission.authorize(needed: needsApproval, arguments: args);
@@ -963,17 +987,19 @@ class WorkspaceToolsService {
     // projects. They deliberately execute in the base PRoot guest and must
     // never resolve a project Runtime Profile (including stale/model-invented
     // IDs). Manual approval remains mandatory below for every command.
-    final runtimeProfileIgnored = ctx.conversationScoped &&
+    final runtimeProfileIgnored =
+        (ctx.conversationScoped || !allowRuntimeProfiles) &&
         (requestedProfileId.isNotEmpty ||
             ctx.workspace.defaultRuntimeProfileId != null);
     try {
-      if (!ctx.conversationScoped && profiles != null) {
+      if (!ctx.conversationScoped && allowRuntimeProfiles && profiles != null) {
         profileExecution = await profiles.resolveExecution(
           context: ctx,
           runId: runtimeRunId,
           requestedProfileId: requestedProfileId,
         );
       } else if (!ctx.conversationScoped &&
+          allowRuntimeProfiles &&
           (requestedProfileId.isNotEmpty ||
               ctx.workspace.defaultRuntimeProfileId != null)) {
         throw const RuntimeProfileException('runtime_profile_service_unavailable');
@@ -1032,8 +1058,8 @@ class WorkspaceToolsService {
     try {
       cancellation?.throwIfCancelled();
       await access.permission.authorize(
-        needed: needsApproval || ctx.conversationScoped,
-        requireManualApproval: ctx.conversationScoped,
+        needed: needsApproval || ctx.conversationScoped || forceManualApproval,
+        requireManualApproval: ctx.conversationScoped || forceManualApproval,
         arguments: args,
       );
       cancellation?.throwIfCancelled();
@@ -1047,6 +1073,9 @@ class WorkspaceToolsService {
           command: command,
         );
       }
+      cancellation?.throwIfCancelled();
+      await beforeExecute?.call();
+      cancellation?.throwIfCancelled();
       await for (final event in runtime.run(
         CommandRequest(
           runId: runtimeRunId,
