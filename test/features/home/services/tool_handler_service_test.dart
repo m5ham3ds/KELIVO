@@ -925,6 +925,69 @@ void main() {
           (serverId: 'main-server-id', toolName: 'echo'),
         ]);
         expect(approvalService.pendingRequests, isEmpty);
+
+        // Cancelling the parent conversation must also deny the Hook's
+        // independently pending approval and prevent the outer MCP side effect.
+        final cancelledRaw = await tester.runAsync(() async {
+          final pendingToolCall = handler(
+            mainToolName!,
+            const <String, dynamic>{'value': 'cancelled'},
+            toolCallId: 'outer-echo-cancelled',
+          );
+          final approvalDeadline = DateTime.now().add(
+            const Duration(seconds: 5),
+          );
+          while (approvalService.pendingRequests.isEmpty &&
+              DateTime.now().isBefore(approvalDeadline)) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+
+          expect(approvalService.pendingRequests, hasLength(1));
+          expect(mcpProvider.calls, hasLength(2));
+          approvalService.cancelForConversation(chat.conversation.id);
+          return pendingToolCall.timeout(const Duration(seconds: 20));
+        });
+        expect(cancelledRaw, isNotNull);
+        final cancelled = ClientToolResult.fromHandler(cancelledRaw);
+        expect(cancelled.metadata?['pluginHookBlocked'], isTrue);
+        expect(mcpProvider.calls, hasLength(2));
+        expect(approvalService.pendingRequests, isEmpty);
+
+        // Disabling the installed Plugin while consent is pending must be
+        // detected again immediately before the Hook is allowed to call MCP.
+        final disabledRaw = await tester.runAsync(() async {
+          final pendingToolCall = handler(
+            mainToolName!,
+            const <String, dynamic>{'value': 'plugin-disabled'},
+            toolCallId: 'outer-echo-plugin-disabled',
+          );
+          final approvalDeadline = DateTime.now().add(
+            const Duration(seconds: 5),
+          );
+          while (approvalService.pendingRequests.isEmpty &&
+              DateTime.now().isBefore(approvalDeadline)) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+
+          expect(approvalService.pendingRequests, hasLength(1));
+          expect(mcpProvider.calls, hasLength(2));
+          await extensionRegistry.transition(
+            kind: 'plugin',
+            id: installedPluginId,
+            to: ExtensionLifecycleStatus.disabled,
+          );
+          final pendingApproval = approvalService.pendingRequests.single;
+          approvalService.approve(
+            pendingApproval.toolCallId,
+            conversationId: chat.conversation.id,
+          );
+          return pendingToolCall.timeout(const Duration(seconds: 20));
+        });
+        expect(disabledRaw, isNotNull);
+        final disabled = ClientToolResult.fromHandler(disabledRaw);
+        expect(disabled.metadata?['pluginHookBlocked'], isTrue);
+        expect(mcpProvider.calls, hasLength(2));
+        expect(approvalService.pendingRequests, isEmpty);
       },
       timeout: const Timeout(Duration(seconds: 90)),
     );
