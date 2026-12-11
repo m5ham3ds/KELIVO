@@ -361,7 +361,7 @@ final class PluginHookRuntimeService {
       throw const PluginHookRuntimeException('plugin_hook_event_groups_invalid');
     }
 
-    final result = <_McpHookHandler>[];
+    final result = <_HookHandler>[];
     for (final rawGroup in rawGroups) {
       if (rawGroup is! Map || rawGroup['hooks'] is! List) {
         throw const PluginHookRuntimeException('plugin_hook_matcher_group_invalid');
@@ -437,226 +437,32 @@ final class PluginHookRuntimeService {
     if (utf8.encode(command).length > maxCommandBytes) {
       throw const PluginHookRuntimeException('plugin_hook_command_too_large');
     }
-    // One printable ASCII command line, without shell metacharacters or quoting.
-    if (!RegExp(
-      r'^[A-Za-z0-9_./:@%+=,-]+(?: [A-Za-z0-9_./:@%+=,-]+)*
-    if (value == null) return const <String, dynamic>{};
-    if (value is! Map || value.keys.any((key) => key is! String)) {
-      throw const PluginHookRuntimeException('plugin_hook_mcp_tool_arguments');
+    // Accept a single printable ASCII command with ordinary argument tokens.
+    // This excludes shell control operators, quotes, expansion and redirection.
+    bool allowedTokenUnit(int unit) {
+      return (unit >= 48 && unit <= 57) ||
+          (unit >= 65 && unit <= 90) ||
+          (unit >= 97 && unit <= 122) ||
+          const <int>{95, 46, 47, 58, 64, 37, 43, 61, 44, 45}.contains(unit);
     }
-    late final String encoded;
-    try {
-      encoded = jsonEncode(value);
-    } on Object {
-      throw const PluginHookRuntimeException('plugin_hook_mcp_tool_arguments');
-    }
-    if (utf8.encode(encoded).length > maxToolArgumentsBytes) {
-      throw const PluginHookRuntimeException('plugin_hook_mcp_tool_arguments_too_large');
-    }
-    final decoded = jsonDecode(encoded);
-    if (decoded is! Map) {
-      throw const PluginHookRuntimeException('plugin_hook_mcp_tool_arguments');
-    }
-    return Map<String, dynamic>.from(decoded);
-  }
-
-  Future<void> _dispatchHandlers({
-    required ExtensionRecord plugin,
-    required Directory root,
-    required PluginComponentDescriptor component,
-    required PluginHookManifestBinding binding,
-    required List<_HookHandler> handlers,
-    required Set<int> onceInvoked,
-    required PluginHookContext context,
-  }) async {
-    for (var index = 0; index < handlers.length; index++) {
-      final handler = handlers[index];
-      if (handler.once && onceInvoked.contains(index)) continue;
-      if (!_matches(handler.matcher, context)) continue;
-      if (handler.once) onceInvoked.add(index);
-
-      final cancellation = PluginHookRuntimeCancellation();
-      final timeout = Timer(
-        Duration(milliseconds: handler.timeoutSeconds * 1000 - 100),
-        cancellation.cancel,
-      );
-      Future<void> verifyCurrent() => _verifyCurrent(
-        root: root,
-        pluginId: plugin.id,
-        packageDigest: binding.pluginSourceDigest,
-        component: component,
-        binding: binding,
-      );
-      try {
-        cancellation.throwIfCancelled();
-        if (handler is _McpHookHandler) {
-          await _executeMcpTool(
-            PluginHookMcpToolInvocation(
-              pluginId: plugin.id,
-              hookId: binding.hookId,
-              eventName: binding.manifestEventName,
-              serverName: handler.serverName,
-              toolName: handler.toolName,
-              arguments: handler.arguments,
-              cancellation: cancellation,
-              verifyCurrent: verifyCurrent,
-            ),
-          ).timeout(Duration(seconds: handler.timeoutSeconds));
-        } else if (handler is _CommandHookHandler) {
-          final executor = _executeCommand;
-          if (executor == null) continue;
-          await executor(
-            PluginHookCommandInvocation(
-              pluginId: plugin.id,
-              hookId: binding.hookId,
-              eventName: binding.manifestEventName,
-              command: handler.command,
-              timeoutSeconds: handler.timeoutSeconds,
-              cancellation: cancellation,
-              verifyCurrent: verifyCurrent,
-            ),
-          ).timeout(Duration(seconds: handler.timeoutSeconds));
+    var tokenHasCharacters = false;
+    for (final unit in command.codeUnits) {
+      if (unit == 32) {
+        if (!tokenHasCharacters) {
+          throw const PluginHookRuntimeException('plugin_hook_command_not_simple');
         }
-        cancellation.throwIfCancelled();
-      } on TimeoutException {
-        cancellation.cancel();
-        rethrow;
-      } finally {
-        timeout.cancel();
-        cancellation.cancel();
+        tokenHasCharacters = false;
+      } else if (allowedTokenUnit(unit)) {
+        tokenHasCharacters = true;
+      } else {
+        throw const PluginHookRuntimeException('plugin_hook_command_not_simple');
       }
     }
-  }
-  static bool _matches(String? matcher, PluginHookContext context) {
-    final raw = matcher?.trim() ?? '';
-    if (raw.isEmpty || raw == '*') return true;
-    if (context.event != PluginHookEvent.beforeTool &&
-        context.event != PluginHookEvent.afterTool) {
-      return false;
-    }
-    final toolName = context.data['tool_name'];
-    if (toolName is! String || toolName.isEmpty) return false;
-    final allowed = raw.split('|').map((item) => item.trim()).toSet();
-    if (allowed.contains('*')) return true;
-    // Only exact tool names are accepted. Regexes and globs are not executed.
-    return allowed.contains(toolName);
-  }
-
-  Future<void> _verifyCurrent({
-    required Directory root,
-    required String pluginId,
-    required String packageDigest,
-    required PluginComponentDescriptor component,
-    required PluginHookManifestBinding binding,
-  }) async {
-    final current = await _registry.get('plugin', pluginId);
-    if (current == null ||
-        current.status != ExtensionLifecycleStatus.enabled ||
-        current.digest != packageDigest) {
-      throw const PluginHookRuntimeException('plugin_hook_source_changed');
-    }
-    if (!await _approvals.isApproved(binding)) {
-      throw const PluginHookRuntimeException('plugin_hook_approval_revoked');
-    }
-    // Re-resolve the Plugin directory to detect replacement by a symlink
-    // or a path outside the application-managed Plugins root.
-    final currentRoot = await _resolvePluginRoot(pluginId);
-    if (p.normalize(currentRoot.path) != p.normalize(root.path)) {
-      throw const PluginHookRuntimeException('plugin_hook_root_changed');
-    }
-    // Re-inspect the installed package to catch mutations outside the Hook
-    // file too, then verify that the exact Hook component still exists.
-    final inspection = await _manifestService.inspectDirectory(currentRoot);
-    if ('sha256:' + inspection.sourceDigest != packageDigest ||
-        !inspection.components.any(
-          (candidate) =>
-              candidate.kind == 'hook' &&
-              candidate.relativePath == component.relativePath &&
-              candidate.digest == component.digest &&
-              candidate.sizeBytes == component.sizeBytes,
-        )) {
-      throw const PluginHookRuntimeException('plugin_hook_component_changed');
-    }
-    await _readVerifiedComponent(currentRoot, component);
-  }
-
-  static Future<List<int>> _readVerifiedComponent(
-    Directory pluginRoot,
-    PluginComponentDescriptor component,
-  ) async {
-    final relative = component.relativePath;
-    if (relative.isEmpty ||
-        relative.startsWith('/') ||
-        relative.contains(r'\') ||
-        relative.contains(':') ||
-        relative.split('/').any(
-          (part) => part.isEmpty || part == '.' || part == '..',
-        )) {
-      throw const PluginHookRuntimeException('plugin_hook_component_path_invalid');
-    }
-    final root = p.normalize(await pluginRoot.resolveSymbolicLinks());
-    var current = root;
-    final segments = relative.split('/');
-    for (var index = 0; index < segments.length; index++) {
-      current = p.join(current, segments[index]);
-      final type = await FileSystemEntity.type(
-        current,
-        followLinks: false,
-      );
-      if (type == FileSystemEntityType.link) {
-        throw const PluginHookRuntimeException('plugin_hook_symlink_rejected');
-      }
-      final last = index == segments.length - 1;
-      if (last && type != FileSystemEntityType.file) {
-        throw const PluginHookRuntimeException('plugin_hook_component_missing');
-      }
-      if (!last && type != FileSystemEntityType.directory) {
-        throw const PluginHookRuntimeException('plugin_hook_component_path_invalid');
-      }
-    }
-    final file = File(current);
-    final size = await file.length();
-    if (size != component.sizeBytes ||
-        size < 1 ||
-        size > PluginHookManifest.maxManifestBytes) {
-      throw const PluginHookRuntimeException('plugin_hook_component_size_changed');
-    }
-    final bytes = await file.readAsBytes();
-    if ('sha256:' + sha256.convert(bytes).toString() != component.digest) {
-      throw const PluginHookRuntimeException('plugin_hook_component_digest_changed');
-    }
-    return bytes;
-  }
-}
-
-Map<String, dynamic> _freezeJsonMap(Map<String, dynamic> source) {
-  final decoded = jsonDecode(jsonEncode(source));
-  if (decoded is! Map) {
-    throw const PluginHookRuntimeException('plugin_hook_arguments_invalid');
-  }
-  Object? freeze(Object? value) {
-    if (value is Map) {
-      return Map<String, dynamic>.unmodifiable({
-        for (final entry in value.entries)
-          if (entry.key is String) entry.key as String: freeze(entry.value),
-      });
-    }
-    if (value is List) {
-      return List<Object?>.unmodifiable(value.map(freeze));
-    }
-    return value;
-  }
-  return Map<String, dynamic>.unmodifiable(
-    Map<String, dynamic>.from(freeze(decoded) as Map),
-  );
-}
-,
-    ).hasMatch(command)) {
+    if (!tokenHasCharacters) {
       throw const PluginHookRuntimeException('plugin_hook_command_not_simple');
     }
     return command;
   }
-
   static Map<String, dynamic> _readArguments(Object? value) {
     if (value == null) return const <String, dynamic>{};
     if (value is! Map || value.keys.any((key) => key is! String)) {
