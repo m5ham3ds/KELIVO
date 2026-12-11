@@ -1,6 +1,6 @@
 # PHASE 14 — Universal Skills, Plugins, Tools & Agent Orchestration
 
-**الحالة المرجعية — 30 نوفمبر 2026 بعد CI #241:** Phase 14A (#162) و14B (#164) و14C (#199) و14D (#204) و14E (#233) مقبولة. Phase 14F نشطة: Parser وAgentExecutor وربط المحادثة وStructured Handoff وenabled-only Plugin gate وربط الإلغاء موجودة على main. CI #241 اجتاز 15 اختبار Parser/Plugin inventory، لكنه لم يختبر AgentExecutor/Handoff runtime مباشرة. Hooks وPlugin Commands التنفيذية لم تكتمل؛ لا تبدأ 14G قبل قبول 14F.
+**الحالة المرجعية — 11 ديسمبر 2026 بعد CI #303:** Phase 14A–14D مقبولة عبر CI #162/#164/#199/#204، وPhase 14E مقبولة عبر CI #233. Phase 14F نشطة وغير مقبولة نهائياً: اجتاز CI #303 بنجاح 102 اختباراً عبر 15 ملفاً لبوابة 14F، و110 اختبارات Tool Registry/ToolHandler، وجميع بوابات Android ARM64 audit/build والتقرير. اكتمل Plugin Command Runtime وAgentExecutor وStructured Handoff وArtifact Ledger وAgent progress وHook `mcp_tool` runtime واختبارات إلغاء/تعطيل Plugin أثناء الموافقة. ما يزال Hook `command` runtime غير منفذ؛ تبقى أنواع Hook `http/prompt/agent` inert. لا تبدأ 14G قبل إغلاق هذا البند وقبول 14F صراحة. [CI #303](https://github.com/m5ham3ds/KELIVO/actions/runs/48688521981).
 **خط الأساس:** 9abb9dcc40881b005902265fdbd86d93248cb906 — KELIVO 1.3.4+84، Flutter 3.47.6، Android ARM64.
 **المبدأ:** تطوير الأنظمة القائمة وإضافة adapters مستقلة؛ لا استبدال النواة ولا إدخال Runtime إلزامي غير مناسب لـAndroid.
 
@@ -137,7 +137,7 @@
 
 ### PHASE 14F — Agents, Commands, Hooks & Multi-Agent Orchestration
 
-**الحالة: بدأت بعد قبول 14E؛ شريحة Plugin Agent/Command frontmatter parsing قيد التنفيذ، وليست المرحلة كاملة مقبولة.**
+**الحالة: نشطة وغير مقبولة نهائياً بعد CI #303.** نجحت اختبارات Runtime وHandoff وArtifact Ledger وPlugin Commands وHook MCP، لكن Hook `command` execution ما زال فجوة ضمن نطاق المرحلة.
 
 النطاق:
 1. تحليل ملفات Markdown ضمن `agents/` و`commands/` وقراءة YAML Frontmatter بصيغة Plugin الفعلية.
@@ -160,16 +160,23 @@
 
 **بوابة القبول الكاملة لـ14F:** agent handoff test، tool allowlist، deny privilege escalation، hook disabled by default، timeout/cancel، failure isolation، nested/recursive spawn blocked، وعدم وجود arbitrary process execution أثناء inspect/import.
 
-### حالة تنفيذ Phase 14F على main — 30 نوفمبر 2026
+### حالة تنفيذ Phase 14F على main — بعد CI #303، 11 ديسمبر 2026
 
-- أضيفت أداتا المحادثة plugin_agent_list وplugin_agent_execute وربطتا بـAgentExecutor.
-- يعتمد التنفيذ على جلسة ToolRegistryCallGateway مقيدة بأدوات الأب فقط؛ لا تُمنح أدوات لمجرد وجودها في Frontmatter.
-- يتحقق المنفذ من Plugin-relative path ورفض symlinks وبصمة المصدر ثم يعيد تحليل Frontmatter من الملف.
-- كل تشغيل يتطلب موافقة يدوية مستقلة، ويشترط أن تكون Parent Plugin بحالة enabled.
-- AgentHandoffEnvelope schema v1 ومرجع Artifact/hash وbounded payload موجودة؛ وربط cancellation مع Generation الأب موجود.
-- CI #241 شغّل 15 اختباراً للـParser/Plugin inventory، لا اختباراً مباشراً لتنفيذ Agent runtime.
+- **CI:** التشغيل #303 نجح بالكامل على `main` commit `8b4dc77878cbfaad46090585b2d6faa44df31601`؛ الوظيفتان Android audit/build وMarkdown report نجحتا.
+- **Plugin Commands:** `PluginCommandRuntime` يتحقق من Plugin enabled ومسار الملف المثبت وSHA-256 ورفض symlink؛ مسار المحادثة يعيد فحص المصدر قبل إدخال Command prompt. اجتازت اختبارات enabled/disabled/mutated/symlink.
+- **Agents:** `AgentExecutor` يعمل من خلال Parent Tool Gateway مع تقاطع allowlist ورفض privilege escalation وnested spawn وحدود timeout/turn/tool/output وموافقة مستقلة وإلغاء.
+- **Structured Handoff وArtifact Ledger:** envelope versioned محفوظ مع ToolCall؛ ledger ينشئ snapshots خاصة ثابتة ويفحص مسارات workspace وSHA-256 عند القراءة؛ واجهة المحادثة تعرض النتائج ومقاييس التقدم دون كشف task أو الأسرار.
+- **Hooks:** manifest lifecycle والموافقات الدائمة المرتبطة ببصمتي Plugin/Hook فعالة. runtime الحالي ينفذ `mcp_tool` فقط مع موافقة يدوية جديدة والتحقق من MCP route وصلاحية الأداة وحالة Plugin والبصمات قبل الأثر الجانبي. اختبارات ToolHandler تثبت أن إلغاء المحادثة أو تعطيل Plugin أثناء انتظار الموافقة يمنع MCP side effect.
+- **بوابة الاختبارات:** 102 اختباراً عبر 15 ملفاً في Phase 14F، و110 اختبارات Tool Registry/ToolHandler؛ Android JVM/Robolectric وPhase 13P Emulator وARM64 APK اجتازت.
+- **APK:** 42,067,703 bytes، ABI `arm64-v8a` فقط، SHA-256 `1a06df23c8d89edf0d7b3ad38a179be81014ade41f0fd64c4d145e9fe4b45834`، Artifact ID `16476752027`.
 
-**المتبقي:** اختبارات runtime المتخصصة للوكيل وHandoff، Hook registry والأحداث والترتيب وسياسة الفشل، Plugin Commands وHook commands مع manifest/approval gates، progress UI، وربط Artifact Ledger.
+### المتبقي لقبول 14F
+
+1. تنفيذ Hook `command` عبر Runtime مقيد وموافقة يدوية لكل تشغيل وParent permission gateway؛ لا shell fragments حرة ولا child process اعتباطي.
+2. إضافة اختبارات Hook command تغطي approval/deny وPlugin disable/source mutation أثناء الانتظار وtimeout/cancellation وrecursion ومنع تجاوز صلاحيات الأب.
+3. إعادة بوابات CI على التنفيذ ثم إصدار قرار قبول صريح. تبقى Hook `http/prompt/agent` inert إلى أن توفر adapters مستقلة ومراجعة.
+
+**القرار:** CI #303 ناجح، لكنه لا يغلق 14F لأن Hook command runtime غير منفذ. Phase 14G لم تبدأ وتظل محجوبة حتى قبول 14F. لا تنشأ فروع إضافية؛ العمل على `main` فقط.
 
 ### PHASE 14G — Generic HTTP/API Connectors & Skill Workflows
 
