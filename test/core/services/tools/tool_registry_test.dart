@@ -407,6 +407,43 @@ void main() {
       expect(calls, 1);
     });
 
+    test('nested gateways preserve the narrowest delegated tool scope', () async {
+      final routeSnapshot = Object();
+      final snapshot = ToolRegistrySnapshot.fromProviderDefinitions(
+        <Map<String, dynamic>>[
+          _definition('read_file'),
+          _definition('shell'),
+        ],
+        adapterSnapshot: routeSnapshot,
+      );
+      final parentSession = snapshot.createSession();
+      Set<String>? observedScope;
+      final parentGateway = ToolRegistryCallGateway(
+        session: parentSession,
+        expectedAdapterSnapshot: routeSnapshot,
+        delegate: (name, arguments, {toolCallId}) async {
+          observedScope = ToolRegistryCallGateway.currentAllowedToolNames;
+          return name;
+        },
+      );
+      final childSession = parentSession.createRestrictedSession(
+        allowedToolNames: const <String>['read_file'],
+      );
+      final childGateway = ToolRegistryCallGateway(
+        session: childSession,
+        expectedAdapterSnapshot: routeSnapshot,
+        delegate: parentGateway.call,
+      );
+
+      await childGateway.call('read_file', const <String, dynamic>{});
+      expect(observedScope, const <String>{'read_file'});
+      expect(ToolRegistryCallGateway.currentAllowedToolNames, isNull);
+
+      await parentGateway.call('shell', const <String, dynamic>{});
+      expect(observedScope, containsAll(<String>['read_file', 'shell']));
+      expect(ToolRegistryCallGateway.currentAllowedToolNames, isNull);
+    });
+
     test('deferred tools are rejected until loaded in this turn', () async {
       final builder = ToolRegistryBuilder()
         ..registerToolset(const ToolsetDescriptor(id: 'core', title: 'Core', enabledByDefault: true))

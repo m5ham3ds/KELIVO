@@ -887,6 +887,15 @@ class ToolHandlerService {
                 'The Hook MCP server/tool is not selected for this conversation.',
               );
             }
+            final allowedTools =
+                ToolRegistryCallGateway.currentAllowedToolNames ??
+                registrySession?.executableToolNames;
+            if (allowedTools != null && !allowedTools.contains(exposedName)) {
+              throw const ToolPermissionException(
+                'plugin_hook_parent_tool_not_allowed',
+                'The parent Agent did not delegate this MCP tool to the Hook.',
+              );
+            }
 
             final approvalId = 'plugin-hook-' + const Uuid().v4();
             final hookPermission = permissionFor(exposedName, approvalId);
@@ -962,6 +971,14 @@ class ToolHandlerService {
             }
           },
           executeCommand: (invocation) async {
+            final allowedTools =
+                ToolRegistryCallGateway.currentAllowedToolNames ??
+                registrySession?.executableToolNames;
+            if (allowedTools != null && !allowedTools.contains('shell')) {
+              throw const PluginHookRuntimeException(
+                'plugin_hook_command_parent_tool_not_allowed',
+              );
+            }
             final hookWorkspace = workspaceContext;
             final hookTools = workspaceTools;
             if (hookWorkspace == null ||

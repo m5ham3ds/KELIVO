@@ -670,6 +670,15 @@ class ToolRegistryCallGateway {
   final ToolRegistryCallDelegate delegate;
   final ToolRegistryPolicyGate? policyGate;
 
+  // Carry the narrowest active tool scope through nested asynchronous delegates.
+  static const Symbol _allowedToolNamesZoneKey =
+      #kelivoToolRegistryAllowedToolNames;
+
+  static Set<String>? get currentAllowedToolNames {
+    final value = Zone.current[_allowedToolNamesZoneKey];
+    return value is Set<String> ? value : null;
+  }
+
   Future<Object?> call(
     String name,
     Map<String, dynamic> arguments, {
@@ -700,28 +709,40 @@ class ToolRegistryCallGateway {
       );
     }
 
-    switch (entry.permissionPolicy) {
-      case ToolPermissionPolicy.inheritConversation:
-        // The existing ToolCallHandler remains the permission authority.
-        break;
-      case ToolPermissionPolicy.denied:
-        throw const ToolRegistryException(
-          'tool_permission_denied',
-          'This registered tool is denied by registry policy.',
-        );
-      case ToolPermissionPolicy.requireApproval:
-      case ToolPermissionPolicy.alwaysRequireApproval:
-        final gate = policyGate;
-        if (gate == null) {
-          throw const ToolRegistryException(
-            'tool_permission_policy_unavailable',
-            'The registry requires an approval gate but none was supplied.',
-          );
-        }
-        await gate(entry, toolCallId: toolCallId);
-    }
+    final inheritedAllowed = currentAllowedToolNames;
+    final sessionAllowed = session.executableToolNames;
+    final effectiveAllowed = inheritedAllowed == null
+        ? sessionAllowed
+        : inheritedAllowed.intersection(sessionAllowed);
+    final scopedAllowed = Set<String>.unmodifiable(effectiveAllowed);
 
-    return delegate(name, arguments, toolCallId: toolCallId);
+    return runZoned<Future<Object?>>(
+      () async {
+        switch (entry.permissionPolicy) {
+          case ToolPermissionPolicy.inheritConversation:
+            // The existing ToolCallHandler remains the permission authority.
+            break;
+          case ToolPermissionPolicy.denied:
+            throw const ToolRegistryException(
+              'tool_permission_denied',
+              'This registered tool is denied by registry policy.',
+            );
+          case ToolPermissionPolicy.requireApproval:
+          case ToolPermissionPolicy.alwaysRequireApproval:
+            final gate = policyGate;
+            if (gate == null) {
+              throw const ToolRegistryException(
+                'tool_permission_policy_unavailable',
+                'The registry requires an approval gate but none was supplied.',
+              );
+            }
+            await gate(entry, toolCallId: toolCallId);
+        }
+
+        return delegate(name, arguments, toolCallId: toolCallId);
+      },
+      zoneValues: {_allowedToolNamesZoneKey: scopedAllowed},
+    );
   }
 
   ToolRegistryCallDelegate bind() => call;
