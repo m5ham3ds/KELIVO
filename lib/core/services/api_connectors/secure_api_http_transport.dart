@@ -32,38 +32,30 @@ final class SecureApiHttpTransport {
   final Duration connectTimeout;
 
   http.Client createClient() {
-    final client = HttpClient()
-      ..findProxy = (_) => 'DIRECT'
-      ..connectionTimeout = connectTimeout
-      ..maxConnectionsPerHost = 2
-      ..connectionFactory = (uri, proxyHost, proxyPort) async {
-        if (proxyHost != null || proxyPort != null) {
-          throw const SocketException(
-            'api_connector_proxy_not_allowed',
-          );
-        }
-        _validateUri(uri);
-        final List<InternetAddress> addresses;
-        try {
-          addresses = await _dnsResolver(uri.host).timeout(dnsTimeout);
-        } on Object {
-          throw const SocketException(
-            'api_connector_dns_resolution_failed',
-          );
-        }
-        if (addresses.isEmpty ||
-            addresses.any((address) => !isPublicAddress(address))) {
-          throw const SocketException(
-            'api_connector_destination_not_public',
-          );
-        }
+    final client = HttpClient();
+    client.findProxy = (_) => 'DIRECT';
+    client.connectionTimeout = connectTimeout;
+    client.maxConnectionsPerHost = 2;
+    client.connectionFactory = (uri, proxyHost, proxyPort) async {
+      if (proxyHost != null || proxyPort != null) {
+        throw const SocketException('api_connector_proxy_not_allowed');
+      }
+      _validateUri(uri);
+      final List<InternetAddress> addresses;
+      try {
+        addresses = await _dnsResolver(uri.host).timeout(dnsTimeout);
+      } on Object {
+        throw const SocketException('api_connector_dns_resolution_failed');
+      }
+      if (addresses.isEmpty ||
+          addresses.any((address) => !isPublicAddress(address))) {
+        throw const SocketException('api_connector_destination_not_public');
+      }
 
-        // Socket.startConnect receives an InternetAddress, not the hostname;
-        // the HttpClient retains the URL hostname for TLS SNI/certificate
-        // validation while the TCP socket is pinned to the checked IP.
-        return _socketConnector(addresses.first, uri.port);
-      };
-
+      // Connect to the exact address that passed the public-address check.
+      // HttpClient retains the original host for TLS SNI/certificate checks.
+      return _socketConnector(addresses.first, uri.port);
+    };
     return IOClient(client);
   }
 

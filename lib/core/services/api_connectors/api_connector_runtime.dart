@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -363,16 +364,7 @@ final class ApiConnectorRuntime {
       final digest = value.startsWith('sha256:')
           ? value.substring(7)
           : value;
-      if (!RegExp(r'^[0-9a-fA-F]{64}
-    if (workspaceId.isEmpty ||
-        workspaceId.length > 128 ||
-        workspaceId.codeUnits.any((unit) => unit < 0x20 || unit == 0x7f) ||
-        !RegExp(r'^[a-z0-9][a-z0-9._-]{0,63}$').hasMatch(connectorId)) {
-      throw const ApiConnectorRuntimeException('api_connector_scope_invalid');
-    }
-  }
-}
-).hasMatch(digest)) {
+      if (!RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(digest)) {
         throw const ApiConnectorRuntimeException(
           'api_connector_manifest_digest_invalid',
         );
@@ -381,7 +373,9 @@ final class ApiConnectorRuntime {
     }
 
     if (normalize(currentDigest) != normalize(expectedDigest)) {
-      throw const ApiConnectorRuntimeException('api_connector_manifest_changed');
+      throw const ApiConnectorRuntimeException(
+        'api_connector_manifest_changed',
+      );
     }
   }
 
@@ -390,7 +384,10 @@ final class ApiConnectorRuntime {
         workspaceId.length > 128 ||
         workspaceId.codeUnits.any((unit) => unit < 0x20 || unit == 0x7f) ||
         !RegExp(r'^[a-z0-9][a-z0-9._-]{0,63}$').hasMatch(connectorId)) {
-      throw const ApiConnectorRuntimeException('api_connector_scope_invalid');
+      throw const ApiConnectorRuntimeException(
+        'api_connector_scope_invalid',
+      );
     }
   }
+}
 }

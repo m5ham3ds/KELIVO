@@ -597,7 +597,7 @@ _ApiConnectorAuth _parseAuth(Object? raw) {
         'api_connector_manifest_auth_fields_invalid',
       );
     }
-    return const _ApiConnectorAuth(type, null, '');
+    return _ApiConnectorAuth(type, null, '');
   }
 
   final header = (map['header'] ?? (type == ApiConnectorAuthType.bearer
