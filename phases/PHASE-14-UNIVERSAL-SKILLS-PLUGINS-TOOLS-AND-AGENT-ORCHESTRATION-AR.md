@@ -160,35 +160,45 @@
 
 **بوابة القبول الكاملة لـ14F:** agent handoff test، tool allowlist، deny privilege escalation، hook disabled by default، timeout/cancel، failure isolation، nested/recursive spawn blocked، وعدم وجود arbitrary process execution أثناء inspect/import.
 
-### حالة تنفيذ Phase 14F على main — بعد CI #303، 11 ديسمبر 2026
+### قبول Phase 14F — بعد CI #309، 12 ديسمبر 2026
 
-- **CI:** التشغيل #303 نجح بالكامل على `main` commit `8b4dc77878cbfaad46090585b2d6faa44df31601`؛ الوظيفتان Android audit/build وMarkdown report نجحتا.
-- **Plugin Commands:** `PluginCommandRuntime` يتحقق من Plugin enabled ومسار الملف المثبت وSHA-256 ورفض symlink؛ مسار المحادثة يعيد فحص المصدر قبل إدخال Command prompt. اجتازت اختبارات enabled/disabled/mutated/symlink.
-- **Agents:** `AgentExecutor` يعمل من خلال Parent Tool Gateway مع تقاطع allowlist ورفض privilege escalation وnested spawn وحدود timeout/turn/tool/output وموافقة مستقلة وإلغاء.
-- **Structured Handoff وArtifact Ledger:** envelope versioned محفوظ مع ToolCall؛ ledger ينشئ snapshots خاصة ثابتة ويفحص مسارات workspace وSHA-256 عند القراءة؛ واجهة المحادثة تعرض النتائج ومقاييس التقدم دون كشف task أو الأسرار.
-- **Hooks:** manifest lifecycle والموافقات الدائمة المرتبطة ببصمتي Plugin/Hook فعالة. runtime الحالي ينفذ `mcp_tool` فقط مع موافقة يدوية جديدة والتحقق من MCP route وصلاحية الأداة وحالة Plugin والبصمات قبل الأثر الجانبي. اختبارات ToolHandler تثبت أن إلغاء المحادثة أو تعطيل Plugin أثناء انتظار الموافقة يمنع MCP side effect.
-- **بوابة الاختبارات:** 102 اختباراً عبر 15 ملفاً في Phase 14F، و110 اختبارات Tool Registry/ToolHandler؛ Android JVM/Robolectric وPhase 13P Emulator وARM64 APK اجتازت.
-- **APK:** 42,067,703 bytes، ABI `arm64-v8a` فقط، SHA-256 `1a06df23c8d89edf0d7b3ad38a179be81014ade41f0fd64c4d145e9fe4b45834`، Artifact ID `16476752027`.
+**الحالة: مقبولة نهائياً ومغلقة.** اجتاز CI #309 التشغيل على `main` عند الالتزام `9034ec84609496aeac679f7ff11792f13fbdb453`؛ نجحت اختبارات Analyze وEnvironment و14A/14B/14E/14F وGemini/OAuth و14C.4 و13Q/14D والحزم المحلية وAndroid JVM/Robolectric وPhase 13P Emulator وبناء APK ARM64 ورفع Artifacts.
 
-### المتبقي لقبول 14F
+- Hook Command أصبح قابلاً للتنفيذ عبر Runtime مقيد داخل PRoot مع موافقة يدوية مستقلة لكل تشغيل، وفحص Plugin/Hook source digest والحالة الحالية قبل الأثر الجانبي، والمهلة والإلغاء ومنع recursion.
+- تم تمرير نطاق Tool Registry الخاص بالوكيل الأب عبر الاستدعاءات المتداخلة؛ لا يستطيع الوكيل الابن توسيع قائمة أدواته عند العودة إلى Parent Gateway.
+- Hook MCP وHook Command يرفضان التنفيذ إن لم تكن أداة التنفيذ ضمن allowlist المفوّضة، ولا يتجاوزان صلاحيات الأب حتى في Full Access.
+- اختبارات Phase 14F و14E الجديدة اجتازت؛ لم يظهر فشل في #309.
 
-1. تنفيذ Hook `command` عبر Runtime مقيد وموافقة يدوية لكل تشغيل وParent permission gateway؛ لا shell fragments حرة ولا child process اعتباطي.
-2. إضافة اختبارات Hook command تغطي approval/deny وPlugin disable/source mutation أثناء الانتظار وtimeout/cancellation وrecursion ومنع تجاوز صلاحيات الأب.
-3. إعادة بوابات CI على التنفيذ ثم إصدار قرار قبول صريح. تبقى Hook `http/prompt/agent` inert إلى أن توفر adapters مستقلة ومراجعة.
+**APK #309:** `Kelivo-Android-arm64-v8a-1.3.4+84-release.apk`، 42,072,375 bytes، ABI `arm64-v8a`، SHA-256 `c0768b186edbe9cbec052f45bdafce49f522845d8510773b7862aa3e909b9fcc`. Artifact: [APK 16643214195](https://github.com/m5ham3ds/KELIVO/actions/runs/49035574555/artifacts/16643214195) · [Build report 16643616301](https://github.com/m5ham3ds/KELIVO/actions/runs/49035574555/artifacts/16643616301) · [Raw diagnostics 16643821344](https://github.com/m5ham3ds/KELIVO/actions/runs/49035574555/artifacts/16643821344).
 
-**القرار:** CI #303 ناجح، لكنه لا يغلق 14F لأن Hook command runtime غير منفذ. Phase 14G لم تبدأ وتظل محجوبة حتى قبول 14F. لا تنشأ فروع إضافية؛ العمل على `main` فقط.
+[تفاصيل CI #309](https://github.com/m5ham3ds/KELIVO/actions/runs/49035574555) · [تقرير قبول Phase 14F](PHASE-14F-AGENTS-COMMANDS-HOOKS-IMPLEMENTATION-STATUS-AR.md).
+
+**حدود التحقق:** CI لا يشغّل كامل Flutter root unit/widget suite ولا كل runners التاريخية 13E–13O. وغياب `android/key.properties` لا يثبت توقيعاً ثابتاً صالحاً لتحديث نسخة مثبتة.
 
 ### PHASE 14G — Generic HTTP/API Connectors & Skill Workflows
 
-النطاق:
-1. Adapter declarative لـREST/HTTP method/url/headers/auth/input/output/retry/timeouts.
-2. Credentials منفصلة لكل connector/provider/Skill scope، بلا نقل token إلى prompt أو log أو child process.
-3. SSRF protection: scheme/host/IP/DNS/redirect policy، loopback/private/local-link rejection حسب الحالة، allowlisted host أو موافقة.
-4. Workflow adapter يربط DAG الحالي وartifact ledger بعقود typed inputs/outputs.
-5. تنفيذ خطوات workflow عبر Tool adapters الحالية، لا shell string حر من manifest.
-6. دعم resumable stage state، idempotency, bounded parallelism, cancellation.
+**الحالة: نشطة — الشريحة الأولى قيد التحقق.** لا تبدأ هذه المرحلة من الصفر؛ تعيد استخدام Video Provider REST adapter وWorkspace secure credential storage وSkill Composition DAG وAgent Artifact Ledger. الشريحة الأولى تضيف أساساً عاماً للاتصال التصريحي، على أن تُثبت بوابتها في CI الخاص بها قبل توصيلها بمسارات المحادثة والـSkills.
 
-**بوابة القبول:** mock HTTP server، SSRF negatives، OAuth/secret handling، timeouts/retries، input/output schema, digest/artifact handoff، retry only failed stage، no duplicate side effects.
+#### الشريحة 14G.1 — Declarative REST foundation
+
+- محلل Manifest YAML محدود (64 KiB / 32 عملية / مخطط typed محدود العمق)، ويرفض الحقول غير المعروفة والسكريبتات والرؤوس الحرة ومقاطع المسارات الخطرة.
+- أصل API يقتصر على HTTPS العام والمنفذ 443 دون userinfo أو query أو fragment أو مسار أساس مخصص.
+- Auth يدعم none وBearer وAPI key ضمن أسماء رؤوس معتمدة فقط؛ الأسرار في Keystore بمفتاح منفصل لكل Workspace/Connector/Skill.
+- Secure HTTP transport يتحقق من DNS ويرفض الإجابات الخاصة/المختلطة ويصل TCP إلى عنوان IP نفسه الذي تم فحصه، مع بقاء TLS verification على اسم المضيف. الاتصال مباشر، والتحويلات معطلة.
+- كل عملية تتطلب موافقة يدوية مستقلة؛ معاينة الموافقة لا تعرض قيم الإدخال أو السر أو الرؤوس. يعاد التحقق من حالة Connector وبصمة Manifest قبل التنفيذ.
+- input/output schemas typed، وحدود request/response، والمهلة والإلغاء. إعادة المحاولة محصورة في GET؛ لا يعاد POST أو أي عملية ذات أثر جانبي تلقائياً.
+- اختبارات Manifest وCredential isolation وSSRF/DNS pinning وApproval وSchema وRedirect وRetry وCancellation مربوطة ببوابة CI مستقلة.
+
+#### ما لم يكتمل بعد في 14G
+
+1. تركيب API Connector lifecycle مع Extension Registry (install/enable/disable/update/remove)، وحساب source digest داخلياً من الملف الحالي وربطه بسجل الموافقات.
+2. تسجيل أداة التنفيذ في Tool Registry/Parent Gateway وتوصيل موافقة المستخدم الفعلية من واجهة المحادثة، دون السماح لـFull Access بتجاوزها.
+3. دعم OAuth credential/token lifecycle وتجديد الرموز؛ الشريحة الحالية تدعم Bearer/API-key فقط.
+4. Workflow executor حقيقي فوق Skill Composition DAG مع typed artifact inputs/outputs، وربطه بـArtifact Ledger والتحقق من digest وقت التسليم.
+5. حفظ stage state واستئناف الفشل فقط، idempotency keys أو ضمان عدم تكرار side effects، bounded parallelism والإلغاء عبر مراحل DAG.
+6. Mock-server integration وSSRF negatives وtimeout/retry/secret tests ثم Android JVM/Robolectric وEmulator وARM64 CI.
+
+**بوابة قبول 14G الكاملة:** mock HTTP server، SSRF negatives، OAuth/secret handling، timeouts/retries، input/output schema، digest/artifact handoff، retry only failed stage، no duplicate side effects. نجاح شريحة 14G.1 لا يغلق المرحلة كلها.
 
 ### PHASE 14H — Android Hardening, Compatibility & Release Acceptance
 

@@ -1,8 +1,22 @@
 # KELIVO — فهرس المراحل والحالة
 
-هذه الصفحة هي المدخل الحالي لخطة المشروع. الحالة المرجعية على `main` هي Phase 14F، وآخر تحقق كامل هو [CI #303](https://github.com/m5ham3ds/KELIVO/actions/runs/48688521981) على الالتزام `8b4dc77878cbfaad46090585b2d6faa44df31601` بتاريخ 11 ديسمبر 2026. نجحت جميع بوابات CI، بما فيها 102 اختباراً في مجموعة 14F و110 اختبارات Tool Registry/ToolHandler وبناء Android ARM64. Phase 14F ما زالت مفتوحة لأن Hook runtime يشغّل `mcp_tool` فقط، بينما Hook `command` ما زال inert رغم أنه ضمن نطاق المرحلة؛ لذلك لا يبدأ 14G قبل إغلاق هذه الفجوة. تقرير البناء وAPK ضمن Artifacts الخاصة بـCI #303.
+الحالة المرجعية على `main` بعد قبول Phase 14F في CI #309 هي **Phase 14G — Generic HTTP/API Connectors & Skill Workflows**. يبدأ التنفيذ بالشريحة 14G.1: Manifest REST تصريحي، تخزين أسرار مفصول حسب Workspace/Connector/Skill، وHTTP transport يثبت الاتصال بعنوان DNS العام الذي تم التحقق منه. لا تُعلن 14G مقبولة قبل اجتياز بواباتها الكاملة.
 
-## أحدث تحقق ناجح — CI #286، 9 ديسمبر 2026
+## أحدث تحقق ناجح — CI #309، 12 ديسمبر 2026
+
+[CI #309](https://github.com/m5ham3ds/KELIVO/actions/runs/49035574555) اكتمل بنجاح على `main` عند الالتزام `9034ec84609496aeac679f7ff11792f13fbdb453`. نجحت بوابات Flutter Analyze وEnvironment وPhase 14A/14B/14E/14F وGemini/OAuth وRemote Skills 14C.4 وMCP/STDIO/14D والحزم المحلية وAndroid JVM/Robolectric وPhase 13P Emulator وبناء ARM64 وSHA-256 ورفع Artifacts.
+
+- Phase 14F أُغلقت رسمياً. نجاح Hook Command وAgent/Parent Gateway واختبار حدود التفويض المتداخل تحقق في #309.
+- Android ARM64 APK: `Kelivo-Android-arm64-v8a-1.3.4+84-release.apk`.
+- الحجم: **42,072,375 bytes**؛ ABI `arm64-v8a` فقط.
+- SHA-256: `c0768b186edbe9cbec052f45bdafce49f522845d8510773b7862aa3e909b9fcc`.
+- [APK Artifact 16643214195](https://github.com/m5ham3ds/KELIVO/actions/runs/49035574555/artifacts/16643214195) · [Build report 16643616301](https://github.com/m5ham3ds/KELIVO/actions/runs/49035574555/artifacts/16643616301) · [Raw diagnostics 16643821344](https://github.com/m5ham3ds/KELIVO/actions/runs/49035574555/artifacts/16643821344).
+
+**حدود الإصدار:** نجاح APK CI لا يثبت توقيع تحديث دائم أو الترقية فوق نسخة مثبتة عند غياب `android/key.properties`. كما أن workflow لا يشغل كامل Flutter root suite ولا كل runners التاريخية 13E–13O.
+
+
+
+## سجل تحقق سابق — CI #286، 9 ديسمبر 2026
 
 [CI #286](https://github.com/m5ham3ds/KELIVO/actions/runs/48206161606) اكتمل بنجاح على الالتزام `4a2a026bb84ef6d73cf2c2a18d27bcca154b07e3` في `main`، واجتازت الوظيفتان جميع خطواتهما.
 
@@ -134,7 +148,7 @@
 - Build report Artifact: `15967291493`، وraw report: `15967066754`.
 - Phase 14F ما زالت مفتوحة. يجري تقوية مفاتيح تخزين الموافقات، وإزالة الموافقات اليتيمة، والتحقق من الحالة والبصمات عند لحظة موافقة المستخدم.
 
-## أحدث تحقق ناجح — CI #303، 11 ديسمبر 2026
+## سجل تحقق سابق — CI #303، 11 ديسمبر 2026
 
 [CI #303](https://github.com/m5ham3ds/KELIVO/actions/runs/48688521981) اكتمل بنجاح على `main` عند الالتزام `8b4dc77878cbfaad46090585b2d6faa44df31601`. انتهت وظيفتا Android ARM64 audit/build ونشر تقرير Markdown بـ`success`، دون أي خطوة فاشلة.
 
@@ -168,28 +182,29 @@
 - **Phase 13E–13O:** توجد تنفيذات وتصحيحات واختبارات تاريخية؛ الـworkflow الحالي لا يشغّل جميع runners الخاصة بها، ولذلك لا تعلن مقبولة على أساس Analyze أو APK فقط.
 - **Phase 13P:** Android Emulator E2E اجتازت #303؛ لا يثبت ذلك Force Stop أو دورة حياة هاتف المستخدم.
 - **Phase 13Q:** Backend/lifecycle اجتازت CI #199، وreal STDIO/hostile-server اجتازت 14D في #204، وأعيد التحقق من مجموعة 13Q/14D في #303. قبول Backend لا يعني اكتمال UX الموافقة المرئية على الهاتف.
-- **Phase 13R:** اختبارات Environment install lifecycle وRobolectric وEmulator وبناء ARM64 اجتازت #303؛ اختبار الهاتف الفعلي عند مغادرة التطبيق/Recents وبعد commit point ما زال مطلوباً.
+- **Phase 13R:** اختبارات Environment install lifecycle وRobolectric وEmulator وبناء ARM64 اجتازت #309؛ اختبار الهاتف الفعلي عند مغادرة التطبيق/Recents وبعد commit point ما زال مطلوباً.
 - **Phase 14A–14D:** مقبولة عبر CI #162 و#164 و#199 و#204.
 - **Phase 14E:** مقبولة بالكامل عبر CI #233.
-- **Phase 14F:** نشطة وغير مقبولة نهائياً. اجتازت 102 اختباراً في #303؛ Plugin Commands وAgentExecutor وArtifact Ledger وHandoff UI وHook `mcp_tool` runtime مغطاة. المتبقي هو Hook `command` runtime الآمن الذي يمر عبر approval/Runtime/Parent permission gateway؛ أنواع Hook `http/prompt/agent` تظل inert أيضاً.
-- **Phase 14G–14H:** لم تبدأ؛ 14G محجوبة حتى إغلاق 14F.
+- **Phase 14F:** مقبولة ومغلقة بعد CI #309؛ Hook Command وParent permission scope وAgent/Tool Registry اجتازت بواباتها.
+- **Phase 14G:** نشطة؛ الشريحة 14G.1 تضيف REST Manifest/Runtime وCredential isolation وDNS-pinned HTTP transport. التكامل مع Extension Registry وTool Registry وWorkflow executor ما زال ضمن البنود القادمة.
+- **Phase 14H:** لم تبدأ.
 
 لا يساوي نجاح بناء APK إغلاق قبول جميع المراحل، ولا يحل مانع تحديث APK بسبب اختلاف شهادة التوقيع.
 
-## المرحلة النشطة — Phase 14F
+## المرحلة النشطة — Phase 14G
 
-التقرير المرجعي: [تقرير Phase 14F بعد CI #303](PHASE-14F-AGENTS-COMMANDS-HOOKS-IMPLEMENTATION-STATUS-AR.md)، مع [الخطة المعمارية Phase 14](PHASE-14-UNIVERSAL-SKILLS-PLUGINS-TOOLS-AND-AGENT-ORCHESTRATION-AR.md).
+التقرير المرجعي: [PHASE-14G-IMPLEMENTATION-STATUS-AR.md](PHASE-14G-IMPLEMENTATION-STATUS-AR.md)، مع [الخطة المعمارية Phase 14](PHASE-14-UNIVERSAL-SKILLS-PLUGINS-TOOLS-AND-AGENT-ORCHESTRATION-AR.md).
 
-- 14E مقبولة عبر CI #233.
-- Plugin Command runtime مرتبط بمسار المحادثة ويعيد التحقق من enabled state وsource digest؛ اختبارات enabled/disabled/mutated/symlink اجتازت.
-- Agent child tools محصورة في الأدوات المسموحة عبر Parent Gateway؛ الموافقة اليدوية والميزانيات والمهلة والإلغاء ومنع nested spawn مغطاة باختبارات runtime.
-- Artifact Ledger ينشئ snapshots ثابتة ويفحص scope/symlinks/digests؛ واجهة Handoff تعرض status/metrics دون تسريب task أو الأسرار.
-- Hook runtime يدعم `mcp_tool` فقط، بموافقة يدوية جديدة وفحص route/plugin/digests قبل الأثر الجانبي. اختبار ToolHandler يثبت أن إلغاء المحادثة أو تعطيل Plugin أثناء انتظار الموافقة يمنع تنفيذ MCP.
-- Hook `command` غير منفذ حالياً، وهو مانع قبول صريح ضمن نطاق 14F؛ لا يبدأ 14G قبله.
+- 14F مغلقة بعد CI #309.
+- 14G.1: Manifest REST محدود، credentials scoped حسب Workspace/Connector/Skill، HTTP transport يثبت اتصال المقبس على DNS IP الذي تم التحقق منه، redirects ممنوعة.
+- الموافقة اليدوية مطلوبة لكل عملية؛ الإدخال/الإخراج typed ومحدود الحجم؛ إعادة المحاولة GET فقط؛ الإلغاء وفحص digest/connector enabled مشمولان في Runtime.
+- CI للشريحة 14G.1 يبدأ مع الالتزام الذي يضيف هذه الملفات؛ لم يُعلن قبول الشريحة قبل ظهور نتيجته.
+- Workflow DAG executor وArtifact handoff وOAuth refresh وExtension/Tool Registry integration لم تكتمل بعد.
+
 
 ## حالة الفروع
 
-- خط العمل الحالي هو `main` ورأسه `2ab442738af2eb7071097c965e9a84f0ac5ad492`.
+- خط العمل الحالي هو `main`؛ آخر رأس قبول Phase 14F كان `9034ec84609496aeac679f7ff11792f13fbdb453` قبل بدء شريحة Phase 14G.1.
 - `phase-14c5-mrtr-subscriptions` متأخر 90 commit عن main، ومتقدم صفر؛ لا يحتوي commits فريدة.
 - `phase-14f1-structured-agent-handoff` متأخر 46 commit عن main، ومتقدم صفر؛ لا يحتوي commits فريدة.
 - لا توجد Pull Requests مفتوحة. لم يُنشأ فرع جديد ولم تُحرّك أو تُحذف الفروع القديمة.
@@ -200,7 +215,8 @@
 - [الخطة الهندسية الرئيسية](MASTER-DEVELOPMENT-PLAN-AR.md)
 - [الخطة المعمارية Phase 14](PHASE-14-UNIVERSAL-SKILLS-PLUGINS-TOOLS-AND-AGENT-ORCHESTRATION-AR.md)
 - [تقرير قبول Phase 14E](PHASE-14E-IMPLEMENTATION-STATUS-AR.md)
-- [تقرير تنفيذ Phase 14F](PHASE-14F-AGENTS-COMMANDS-HOOKS-IMPLEMENTATION-STATUS-AR.md)
+- [تقرير قبول Phase 14F](PHASE-14F-AGENTS-COMMANDS-HOOKS-IMPLEMENTATION-STATUS-AR.md)
+- [تقرير تنفيذ Phase 14G](PHASE-14G-IMPLEMENTATION-STATUS-AR.md)
 - [الخطة المعمارية Phase 13](PHASE-13-SKILLS-WORKSPACE-ARCHITECTURE-AND-IMPLEMENTATION-PLAN.md)
 - [Phase 13Q — Skill-owned MCP](PHASE-13Q-SKILL-MCP-ADAPTER-INTEGRATION-AR.md)
 - [Phase 13R — Environment lifecycle](PHASE-13R-ENVIRONMENT-INSTALL-LIFECYCLE-AR.md)
@@ -349,8 +365,9 @@
 | 14C | PHASE-14C-MCP-BASE-PROTOCOL-AND-SKILLS-OVER-MCP-AR.md | مقبولة CI #199 |
 | 14D | PHASE-14D-SKILL-OWNED-MCP-LIFECYCLE-ACCEPTANCE-AR.md | مقبولة CI #204 |
 | 14E | PHASE-14E-IMPLEMENTATION-STATUS-AR.md | مقبولة بالكامل عبر CI #233 |
-| 14F | PHASE-14F-AGENTS-COMMANDS-HOOKS-IMPLEMENTATION-STATUS-AR.md | نشطة؛ Agent executor + structured handoff موجودان؛ runtime acceptance وHooks/Commands متبقية |
-| 14G–14H | الخطة المعمارية Phase 14 | لم تبدأ؛ محجوبة حتى قبول 14F |
+| 14F | PHASE-14F-AGENTS-COMMANDS-HOOKS-IMPLEMENTATION-STATUS-AR.md | مقبولة ومغلقة عبر CI #309 |
+| 14G | PHASE-14G-IMPLEMENTATION-STATUS-AR.md | نشطة؛ الشريحة 14G.1 قيد التحقق، والـWorkflow executor ما زال لاحقاً |
+| 14H | الخطة المعمارية Phase 14 | لم تبدأ |
 | Reel Studio | REEL-STUDIO-GAP-ANALYSIS-AR.md | Orchestrator والإنتاج المتزامن العام لا يزالان غير مكتملين |
 
 ## أرشيف CI

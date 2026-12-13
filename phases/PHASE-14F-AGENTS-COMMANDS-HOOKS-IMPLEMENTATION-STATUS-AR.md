@@ -1,6 +1,40 @@
+## قرار القبول النهائي — CI #309، 12 ديسمبر 2026
+
+<badge>مقبولة نهائياً</badge>
+
+**الحالة: Phase 14F مغلقة.** اجتاز CI #309 التشغيل كاملاً على الالتزام `9034ec84609496aeac679f7ff11792f13fbdb453` في `main`. نجحت وظيفتا Android ARM64 audit/build وجمع السجلات ونشر تقرير Markdown، وجميع البوابات التي شُغّلت.
+
+[CI #309](https://github.com/m5ham3ds/KELIVO/actions/runs/49035574555)
+
+### ما تحقق في #309
+
+- Flutter Analyze وEnvironment install lifecycle وPhase 14A/14B/14E/14F: نجاح.
+- Plugin Command runtime وAgentExecutor وStructured Handoff وArtifact Ledger وHook Manifest/Registry/runtime/approval: نجاح.
+- أُصلحت حدود تفويض الأدوات المتداخلة: نطاق الوكيل الابن ينتقل عبر Parent Tool Gateway كتقاطع غير قابل للتوسيع؛ Hook MCP وHook Command يُرفضان عندما لا تكون الأداة ضمن allowlist المفوّضة.
+- اختبار Tool Registry الجديد يثبت أن انتقال الاستدعاء من البوابة الابنة إلى بوابة الأب لا يوسّع الصلاحيات.
+- اختبارات Gemini/OAuth وRemote Skills 14C.4 وSkill-owned MCP/STDIO 14D والحزم المحلية: نجاح.
+- Android JVM/Robolectric وPhase 13P Emulator E2E: نجاح.
+- بناء Android ARM64 وABI verification وSHA-256 ورفع Artifacts: نجاح.
+
+### APK — CI #309
+
+- الاسم: `Kelivo-Android-arm64-v8a-1.3.4+84-release.apk`.
+- الحجم: **42,072,375 bytes**.
+- ABI: `arm64-v8a` فقط.
+- SHA-256: `c0768b186edbe9cbec052f45bdafce49f522845d8510773b7862aa3e909b9fcc`.
+- APK Artifact ID: `16643214195`؛ [تنزيل APK](https://github.com/m5ham3ds/KELIVO/actions/runs/49035574555/artifacts/16643214195).
+- Build report Artifact ID: `16643616301`؛ [تقرير البناء](https://github.com/m5ham3ds/KELIVO/actions/runs/49035574555/artifacts/16643616301).
+- Raw diagnostics Artifact ID: `16643821344`؛ [السجلات الخام](https://github.com/m5ham3ds/KELIVO/actions/runs/49035574555/artifacts/16643821344).
+
+**حدود التحقق:** workflow لا يشغّل كامل Flutter root unit/widget suite ولا جميع runners التاريخية 13E–13O. كما أن APK عند غياب `android/key.properties` لا يثبت توقيع تحديث ثابت أو ترقية فوق نسخة مثبتة؛ يبقى ذلك مانع إصدار مستقلاً.
+
+**قرار المرحلة:** اكتملت شروط قبول 14F، وأُغلقت رسمياً بعد CI #309. بدأ العمل على Phase 14G وفق تقرير [PHASE-14G-IMPLEMENTATION-STATUS-AR.md](PHASE-14G-IMPLEMENTATION-STATUS-AR.md). لا فروع جديدة؛ العمل على `main` فقط.
+
+---
+
 # Phase 14F — Agents, Commands, Hooks & Multi-Agent Orchestration
 
-## الحالة المرجعية بعد CI #303 — 11 ديسمبر 2026
+## السجل التاريخي — الحالة المرجعية بعد CI #303، 11 ديسمبر 2026
 
 **الحالة: نشطة وغير مقبولة نهائياً.** اجتاز CI #303 جميع وظائف وخطوات التحقق على `main` commit `8b4dc77878cbfaad46090585b2d6faa44df31601`، بما فيها Flutter Analyze وEnvironment lifecycle وPhase 14A/14B/14E/14F وGemini/OAuth وRemote Skills 14C.4 وSkill-owned MCP/14D STDIO والحزم المحلية وAndroid JVM/Robolectric وPhase 13P Emulator وبناء APK ARM64 ورفع Artifacts. رابط التشغيل: [CI #303](https://github.com/m5ham3ds/KELIVO/actions/runs/48688521981).
 
