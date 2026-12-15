@@ -186,7 +186,7 @@
 - **Phase 14A–14D:** مقبولة عبر CI #162 و#164 و#199 و#204.
 - **Phase 14E:** مقبولة بالكامل عبر CI #233.
 - **Phase 14F:** مقبولة ومغلقة بعد CI #309؛ Hook Command وParent permission scope وAgent/Tool Registry اجتازت بواباتها.
-- **Phase 14G:** نشطة؛ الشريحة 14G.1 تضيف REST Manifest/Runtime وCredential isolation وDNS-pinned HTTP transport. التكامل مع Extension Registry وTool Registry وWorkflow executor ما زال ضمن البنود القادمة.
+- **Phase 14G:** نشطة؛ 14G.1 مقبولة عبر CI #312. الشريحة 14G.2 تضيف Extension Registry lifecycle وبصمة Manifest من الملف الفعلي والتحقق بعد الموافقة، وتنتظر CI الخاص بها. Tool Registry/Parent Gateway وواجهة الموافقة وWorkflow executor ما زالت لاحقة.
 - **Phase 14H:** لم تبدأ.
 
 لا يساوي نجاح بناء APK إغلاق قبول جميع المراحل، ولا يحل مانع تحديث APK بسبب اختلاف شهادة التوقيع.
@@ -196,10 +196,10 @@
 التقرير المرجعي: [PHASE-14G-IMPLEMENTATION-STATUS-AR.md](PHASE-14G-IMPLEMENTATION-STATUS-AR.md)، مع [الخطة المعمارية Phase 14](PHASE-14-UNIVERSAL-SKILLS-PLUGINS-TOOLS-AND-AGENT-ORCHESTRATION-AR.md).
 
 - 14F مغلقة بعد CI #309.
-- 14G.1: Manifest REST محدود، credentials scoped حسب Workspace/Connector/Skill، HTTP transport يثبت اتصال المقبس على DNS IP الذي تم التحقق منه، redirects ممنوعة.
-- الموافقة اليدوية مطلوبة لكل عملية؛ الإدخال/الإخراج typed ومحدود الحجم؛ إعادة المحاولة GET فقط؛ الإلغاء وفحص digest/connector enabled مشمولان في Runtime.
-- CI للشريحة 14G.1 يبدأ مع الالتزام الذي يضيف هذه الملفات؛ لم يُعلن قبول الشريحة قبل ظهور نتيجته.
-- Workflow DAG executor وArtifact handoff وOAuth refresh وExtension/Tool Registry integration لم تكتمل بعد.
+- 14G.1 مقبولة عبر CI #312: Manifest REST محدود، credentials scoped، DNS-pinned HTTP transport، رفض redirects، manual approval، typed input/output، GET-only retry وcancellation.
+- CI #312 اجتاز Flutter Analyze، الاختبارات المركزة، Android JVM/Robolectric، Emulator وAPK ARM64. APK حجمه 42,072,375 bytes وبصمة SHA-256 هي `6f31c68ee41b3d866d45f8ae7e3b3b81b6ca33d45ef6cccd3dbc9157d9e15088`.
+- 14G.2: خدمة Registry lifecycle تحفظ Manifest داخل Workspace، تحسب digest من الملف الفعلي، تتحقق من الحالة والبصمة بعد الموافقة، وتمسح credentials لكل Workspace/Skill عند إزالة الموصل. بوابة CI المستقلة لهذه الشريحة قيد التحقق.
+- Tool Registry/Parent Gateway والربط بواجهة الموافقة الفعلية، OAuth refresh، وWorkflow DAG executor مع Artifact handoff/resume ما زالت لاحقة.
 
 
 ## حالة الفروع
@@ -366,7 +366,7 @@
 | 14D | PHASE-14D-SKILL-OWNED-MCP-LIFECYCLE-ACCEPTANCE-AR.md | مقبولة CI #204 |
 | 14E | PHASE-14E-IMPLEMENTATION-STATUS-AR.md | مقبولة بالكامل عبر CI #233 |
 | 14F | PHASE-14F-AGENTS-COMMANDS-HOOKS-IMPLEMENTATION-STATUS-AR.md | مقبولة ومغلقة عبر CI #309 |
-| 14G | PHASE-14G-IMPLEMENTATION-STATUS-AR.md | نشطة؛ الشريحة 14G.1 قيد التحقق، والـWorkflow executor ما زال لاحقاً |
+| 14G | PHASE-14G-IMPLEMENTATION-STATUS-AR.md | نشطة؛ 14G.1 مقبولة #312، و14G.2 قيد التحقق؛ Tool Registry/Workflow لاحقاً |
 | 14H | الخطة المعمارية Phase 14 | لم تبدأ |
 | Reel Studio | REEL-STUDIO-GAP-ANALYSIS-AR.md | Orchestrator والإنتاج المتزامن العام لا يزالان غير مكتملين |
 

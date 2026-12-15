@@ -92,6 +92,7 @@ final class ApiConnectorRuntime {
     required String operationId,
     required Map<String, Object?> input,
     ApiConnectorCancellation? cancellation,
+    Future<bool> Function()? revalidateBeforeNetwork,
   }) async {
     _checkScope(workspaceId, manifest.id);
     _checkManifestIdentity(
@@ -149,6 +150,18 @@ final class ApiConnectorRuntime {
       )),
       cancellation,
     );
+    cancellation?.throwIfCancelled();
+    if (revalidateBeforeNetwork != null) {
+      final stillValid = await _cancellable(
+        revalidateBeforeNetwork(),
+        cancellation,
+      );
+      if (!stillValid) {
+        throw const ApiConnectorRuntimeException(
+          'api_connector_manifest_changed',
+        );
+      }
+    }
     cancellation?.throwIfCancelled();
 
     final client = _clientFactory();

@@ -1,6 +1,6 @@
 # PHASE 14 — Universal Skills, Plugins, Tools & Agent Orchestration
 
-**الحالة المرجعية — 11 ديسمبر 2026 بعد CI #303:** Phase 14A–14D مقبولة عبر CI #162/#164/#199/#204، وPhase 14E مقبولة عبر CI #233. Phase 14F نشطة وغير مقبولة نهائياً: اجتاز CI #303 بنجاح 102 اختباراً عبر 15 ملفاً لبوابة 14F، و110 اختبارات Tool Registry/ToolHandler، وجميع بوابات Android ARM64 audit/build والتقرير. اكتمل Plugin Command Runtime وAgentExecutor وStructured Handoff وArtifact Ledger وAgent progress وHook `mcp_tool` runtime واختبارات إلغاء/تعطيل Plugin أثناء الموافقة. ما يزال Hook `command` runtime غير منفذ؛ تبقى أنواع Hook `http/prompt/agent` inert. لا تبدأ 14G قبل إغلاق هذا البند وقبول 14F صراحة. [CI #303](https://github.com/m5ham3ds/KELIVO/actions/runs/48688521981).
+**الحالة المرجعية — 16 ديسمبر 2026 بعد CI #312:** Phase 14A–14D مقبولة عبر CI #162/#164/#199/#204، وPhase 14E مقبولة عبر CI #233، وPhase 14F مغلقة بعد CI #309. اجتازت الشريحة 14G.1 جميع بوابات CI #312، بما فيها Flutter Analyze واختبارات الموصلات وAndroid JVM/Robolectric وPhase 13P Emulator وبناء ورفع APK ARM64. الشريحة 14G.2 أُضيفت بعد ذلك لتوصيل موصلات API بسجل Extension ودورة lifecycle والتحقق من digest بعد الموافقة، وتنتظر تحقق CI مستقل. [CI #312](https://github.com/m5ham3ds/KELIVO/actions/runs/49181116493).
 **خط الأساس:** 9abb9dcc40881b005902265fdbd86d93248cb906 — KELIVO 1.3.4+84، Flutter 3.47.6، Android ARM64.
 **المبدأ:** تطوير الأنظمة القائمة وإضافة adapters مستقلة؛ لا استبدال النواة ولا إدخال Runtime إلزامي غير مناسب لـAndroid.
 
@@ -177,7 +177,7 @@
 
 ### PHASE 14G — Generic HTTP/API Connectors & Skill Workflows
 
-**الحالة: نشطة — الشريحة الأولى قيد التحقق.** لا تبدأ هذه المرحلة من الصفر؛ تعيد استخدام Video Provider REST adapter وWorkspace secure credential storage وSkill Composition DAG وAgent Artifact Ledger. الشريحة الأولى تضيف أساساً عاماً للاتصال التصريحي، على أن تُثبت بوابتها في CI الخاص بها قبل توصيلها بمسارات المحادثة والـSkills.
+**الحالة: نشطة — 14G.1 مقبولة عبر CI #312؛ 14G.2 قيد التحقق.** لا تبدأ هذه المرحلة من الصفر؛ تعيد استخدام Video Provider REST adapter وWorkspace secure credential storage وSkill Composition DAG وAgent Artifact Ledger. أُضيف الأساس التصريحي في 14G.1، وتضيف 14G.2 دورة Registry وبصمة Manifest محسوبة من الملف الفعلي والتحقق بعد الموافقة قبل فتح اتصال HTTP.
 
 #### الشريحة 14G.1 — Declarative REST foundation
 
@@ -188,6 +188,16 @@
 - كل عملية تتطلب موافقة يدوية مستقلة؛ معاينة الموافقة لا تعرض قيم الإدخال أو السر أو الرؤوس. يعاد التحقق من حالة Connector وبصمة Manifest قبل التنفيذ.
 - input/output schemas typed، وحدود request/response، والمهلة والإلغاء. إعادة المحاولة محصورة في GET؛ لا يعاد POST أو أي عملية ذات أثر جانبي تلقائياً.
 - اختبارات Manifest وCredential isolation وSSRF/DNS pinning وApproval وSchema وRedirect وRetry وCancellation مربوطة ببوابة CI مستقلة.
+
+#### الشريحة 14G.2 — Registry-bound API Connector lifecycle
+
+- خدمة `ApiConnectorRegistryService` تربط الموصل بسجل Extension موحد، مع عزل السجل حسب Workspace بهوية مشتقة من `workspaceId + connectorId`.
+- الملفات في `.kelivo/api-connectors/<id>/` داخل Workspace وخارج PRoot؛ لا يتم تشغيل أي script أو تنفيذ تعليمات من Manifest.
+- تدعم الخدمة install/update/enable/disable/remove/list/inspect، مع import إلى حالة installed غير مفعّلة، واشتراط التعطيل قبل update/remove، وrollback عند فشل commit.
+- SHA-256 يُحسب من bytes ملف Manifest الفعلي؛ لا يعتمد على digest يقدمه المستدعي. يتم التحقق من السجل والملف قبل الموافقة ثم إعادة التحقق بعد رجوع الموافقة وقبل إنشاء HTTP client.
+- Credential store يضيف فهرس scopes opaque يسمح بمسح بيانات اعتماد Workspace وكل Skill المرتبطة بموصل محدد عند إزالته، دون مسح بيانات موصل آخر.
+- اختبارات lifecycle وtampered manifest وcredential cleanup وmutation-during-approval مربوطة بخطوة CI مستقلة. **هذه الشريحة لا تُعلن مقبولة قبل نجاح ذلك CI.**
+- لم يُنفذ بعد تسجيل الموصل كأداة production في Tool Registry، ولم تُربط موافقة Runtime بواجهة المحادثة الفعلية؛ لا يُدّعى وجود تكامل إنتاجي قبل ذلك.
 
 #### ما لم يكتمل بعد في 14G
 

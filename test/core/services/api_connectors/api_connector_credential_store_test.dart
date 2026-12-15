@@ -135,5 +135,52 @@ void main() {
         throwsA(isA<FormatException>()),
       );
     });
+
+    test('clearConnector removes every skill and workspace scope only', () async {
+      await store.write(
+        workspaceId: 'workspace-a',
+        connectorId: 'connector-a',
+        credential: 'workspace-secret',
+      );
+      await store.write(
+        workspaceId: 'workspace-a',
+        connectorId: 'connector-a',
+        skillId: 'skill-a',
+        credential: 'skill-secret',
+      );
+      await store.write(
+        workspaceId: 'workspace-a',
+        connectorId: 'connector-b',
+        credential: 'other-connector-secret',
+      );
+
+      await store.clearConnector(
+        workspaceId: 'workspace-a',
+        connectorId: 'connector-a',
+      );
+
+      expect(
+        await store.has(
+          workspaceId: 'workspace-a',
+          connectorId: 'connector-a',
+        ),
+        isFalse,
+      );
+      expect(
+        await store.has(
+          workspaceId: 'workspace-a',
+          connectorId: 'connector-a',
+          skillId: 'skill-a',
+        ),
+        isFalse,
+      );
+      expect(
+        await store.has(
+          workspaceId: 'workspace-a',
+          connectorId: 'connector-b',
+        ),
+        isTrue,
+      );
+    });
   });
 }

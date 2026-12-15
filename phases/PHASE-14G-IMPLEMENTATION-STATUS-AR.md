@@ -2,7 +2,7 @@
 
 ## الحالة
 
-**نشطة — الشريحة 14G.1 أُعدت على المصدر، والتحقق الآلي ينتظر CI التالي لهذا التغيير.**
+**نشطة — الشريحة 14G.1 مقبولة عبر CI #312؛ الشريحة 14G.2 أُضيفت إلى المصدر وتنتظر تحقق CI الخاص بها.**
 
 بدأت المرحلة على `main` بعد قبول Phase 14F عبر CI #309 عند الأساس `9034ec84609496aeac679f7ff11792f13fbdb453`. لا تُعد هذه الشريحة قبولاً كاملاً لـ14G.
 
@@ -57,18 +57,34 @@
 
 ### بوابة CI
 
-يوجد اختبار مستقل في `.github/workflows/android-build.yml` باسم `Run Phase 14G declarative API connector tests`. ينتظر اعتماد هذا التغيير على `main` لتشغيل Analyze والاختبارات المركزة وبوابات Android المعتادة. لا يُسجل نجاح CI حتى يعود GitHub بنتيجته النهائية.
+اجتازت 14G.1 بوابة `.github/workflows/android-build.yml` في CI #312، مع Analyze والاختبارات المركزة وبوابات Android المعتادة. أضيفت بوابة مستقلة للشريحة 14G.2 باسم `phase14g_api_connector_registry_tests` لاختبار Extension Registry lifecycle وبصمة الملف وإزالة بيانات الاعتماد وإعادة التحقق بعد الموافقة؛ لا تُقبل هذه الشريحة قبل اكتمال تشغيل CI التالي.
+
+## التحقق الرسمي من الشريحة 14G.1 — CI #312
+
+[GitHub Actions #312](https://github.com/m5ham3ds/KELIVO/actions/runs/49181116493) اكتمل بنجاح على رأس `main` والالتزام `8c729d30cc736d468ea338936ad9f3d33cd898b6`. نجحت Flutter Analyze، واختبارات Environment و14A/14B/14F/14G.1/14E وGemini/OAuth و14C.4 و14D والحزم المحلية، وAndroid JVM/Robolectric، ومحاكي Phase 13P، وبناء ورفع APK ARM64.
+
+- APK: `Kelivo-Android-arm64-v8a-1.3.4+84-release.apk`.
+- الحجم: **42,072,375 bytes**؛ ABI: `arm64-v8a`.
+- SHA-256: `6f31c68ee41b3d866d45f8ae7e3b3b81b6ca33d45ef6cccd3dbc9157d9e15088`.
+- [APK artifact 16704829443](https://github.com/m5ham3ds/KELIVO/actions/runs/49181116493/artifacts/16704829443) · [Build report 16704684262](https://github.com/m5ham3ds/KELIVO/actions/runs/49181116493/artifacts/16704684262) · [Raw diagnostics 16705157150](https://github.com/m5ham3ds/KELIVO/actions/runs/49181116493/artifacts/16705157150).
+
+## الشريحة 14G.2 — Registry-bound connector lifecycle
+
+أُضيفت `ApiConnectorRegistryService` لتوصيل API Connector بسجل Extension الموحد على مستوى Workspace. تشمل الخدمة install/update/enable/disable/remove وinspect/list؛ وتخزن ملف Manifest داخل مساحة العمل خارج PRoot، وتحسب SHA-256 من bytes الفعلية على القرص، وتحفظ الموصل في حالة `installed` غير المفعّلة افتراضياً. التحديث والإزالة يتطلبان تعطيل الموصل أولاً، وتوجد خطوات backup/rollback حول استبدال الملف وسجل Extension.
+
+عند التنفيذ، تتحقق الخدمة من حالة السجل وبصمة الملف قبل الموافقة، ثم تعيد قراءة السجل والملف بعد رجوع موافقة المستخدم مباشرة وقبل إنشاء HTTP client. أضيف إلى credential store فهرس opaque محدود العدد لنطاقات Skills حتى يمكن إزالة أسرار الموصل لكل من Workspace وSkills التابعة له دون حذف أسرار موصلات أخرى. أضيفت اختبارات lifecycle وdigest tampering وcredential cleanup وmutation-during-approval، وبوابة CI منفصلة لها.
+
+**حالة 14G.2:** تنفيذ مصدر أولي؛ لا يُعد مقبولاً قبل نجاح CI الجديد ومراجعة أي فشل. هذه الشريحة لا تسجل API Connector كأداة إنتاجية في Tool Registry ولا تنفذ بعد واجهة الموافقة المرئية؛ يبقيان بندين منفصلين.
 
 ## ما لم يكتمل بعد
 
-1. Extension Registry lifecycle لـinstall/enable/disable/update/remove، مع قراءة ملف Manifest الحالي وحساب SHA-256 داخلياً وقت التنفيذ؛ Runtime الحالي يستقبل حالة enabled والبصمتين من المستدعي ولا يقوم بمفرده بقراءة سجل Extension.
-2. Tool Registry/ToolCatalog integration، بحيث تمر جميع استدعاءات Connector عبر Parent Gateway ولا يستطيع Skill أو Agent توسيع صلاحياته.
-3. ربط `authorize` بواجهة موافقة المستخدم الفعلية، وسياسة least privilege التي تمنع Full Access من تجاوز موافقة Connector.
-4. OAuth authorization/token refresh/revocation؛ الموجود هنا bearer/API-key storage فقط.
-5. Skill Workflow executor يستهلك DAG الحالي وعقود typed inputs/outputs.
-6. Artifact handoff عبر Artifact Ledger مع digest verification عند كل انتقال بين المراحل.
-7. durable stage state، resume failed stages only، idempotency/no duplicate side effects، bounded parallelism، وcancellation propagation بين جميع مراحل Workflow.
-8. mock-server integration أوسع، اختبار TLS/hostname، والاختبار على أجهزة ARM64 مع دورة حياة Android الفعلية.
+1. اعتماد شريحة 14G.2 بعد نجاح CI: ثم وصل API Connector بأداة Tool Registry/ToolCatalog، مع تنفيذ جميع الاستدعاءات عبر Parent Gateway وتطبيق allowlist الأب/الوكيل دون توسيع الصلاحيات.
+2. ربط `authorize` بواجهة موافقة المستخدم الفعلية في المحادثة، مع سياسة least privilege تمنع Full Access من تجاوز الموافقة الخاصة بالموصل.
+3. OAuth authorization/token refresh/revocation؛ الموجود حالياً bearer/API-key storage فقط.
+4. Skill Workflow executor يستهلك DAG الحالي وعقود typed inputs/outputs.
+5. Artifact handoff عبر Artifact Ledger مع digest verification عند كل انتقال بين المراحل.
+6. durable stage state، resume failed stages only، idempotency/no duplicate side effects، bounded parallelism، وcancellation propagation بين جميع مراحل Workflow.
+7. mock-server integration أوسع واختبارات TLS/hostname، واختبار دورة حياة Android الفعلية على ARM64.
 
 ## بوابة قبول Phase 14G الكاملة
 
