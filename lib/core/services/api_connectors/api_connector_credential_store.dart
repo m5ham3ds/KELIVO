@@ -35,14 +35,22 @@ abstract interface class ApiConnectorCredentialStore {
   });
 }
 
-/// Keystore-backed storage. Only an opaque scope digest is persisted;
-/// credentials never enter manifests, extension metadata or approval previews.
+/// Keystore-backed storage. Only opaque scope identifiers are indexed;
+/// credential values remain in Flutter Secure Storage.
 final class SecureApiConnectorCredentialStore
     implements ApiConnectorCredentialStore {
   SecureApiConnectorCredentialStore({FlutterSecureStorage? storage})
     : _storage = storage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _storage;
+
+  String _key(String workspaceId, String connectorId, String? skillId) {
+    _validateScope(workspaceId, connectorId, skillId);
+    final digest = sha256.convert(
+      utf8.encode(jsonEncode([workspaceId, connectorId, skillId])),
+    ).toString();
+    return 'kelivo.api_connector.v1.' + digest;
+  }
 
   String _indexKey(String workspaceId, String connectorId) {
     _validateScope(workspaceId, connectorId, null);
@@ -58,19 +66,57 @@ final class SecureApiConnectorCredentialStore
   ) async {
     final raw = await _storage.read(key: _indexKey(workspaceId, connectorId));
     if (raw == null || raw.isEmpty) return <String>{};
+
     final decoded = jsonDecode(raw);
     if (decoded is! List || decoded.any((item) => item is! String)) {
       throw const FormatException('api_connector_credential_index_invalid');
     }
+
     final scopes = decoded.cast<String>().toSet();
-    if (scopes.length != decoded.length || scopes.length > 256 || scopes.any(
-      (scope) => scope.isNotEmpty &&
-          !RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,127}
-    _validateScope(workspaceId, connectorId, skillId);
-    final digest = sha256.convert(
-      utf8.encode(jsonEncode([workspaceId, connectorId, skillId])),
-    ).toString();
-    return 'kelivo.api_connector.v1.' + digest;
+    if (scopes.length != decoded.length ||
+        scopes.length > 256 ||
+        scopes.any(
+          (scope) =>
+              scope.isNotEmpty &&
+              !RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$')
+                  .hasMatch(scope),
+        )) {
+      throw const FormatException('api_connector_credential_index_invalid');
+    }
+    return scopes;
+  }
+
+  Future<void> _rememberScope(
+    String workspaceId,
+    String connectorId,
+    String? skillId,
+  ) async {
+    final scopes = await _readScopes(workspaceId, connectorId);
+    scopes.add(skillId ?? '');
+    if (scopes.length > 256) {
+      throw const FormatException('api_connector_credential_scope_limit');
+    }
+    final sorted = scopes.toList()..sort();
+    await _storage.write(
+      key: _indexKey(workspaceId, connectorId),
+      value: jsonEncode(sorted),
+    );
+  }
+
+  Future<void> _forgetScope(
+    String workspaceId,
+    String connectorId,
+    String? skillId,
+  ) async {
+    final scopes = await _readScopes(workspaceId, connectorId);
+    if (!scopes.remove(skillId ?? '')) return;
+    final index = _indexKey(workspaceId, connectorId);
+    if (scopes.isEmpty) {
+      await _storage.delete(key: index);
+    } else {
+      final sorted = scopes.toList()..sort();
+      await _storage.write(key: index, value: jsonEncode(sorted));
+    }
   }
 
   @override
@@ -93,6 +139,8 @@ final class SecureApiConnectorCredentialStore
         value.codeUnits.any((unit) => unit < 0x20 || unit == 0x7f)) {
       throw const FormatException('api_connector_credential_invalid');
     }
+    // Record the scope first: a failed secret write leaves only a harmless
+    // index entry, while a successful write is always discoverable on remove.
     await _rememberScope(workspaceId, connectorId, skillId);
     await _storage.write(
       key: _key(workspaceId, connectorId, skillId),
@@ -176,8 +224,8 @@ final class MemoryApiConnectorCredentialStore
       throw const FormatException('api_connector_credential_invalid');
     }
     _values[_key(workspaceId, connectorId, skillId)] = value;
-    final indexKey = _connectorIndexKey(workspaceId, connectorId);
-    (_scopeIndex.putIfAbsent(indexKey, () => <String>{})).add(skillId ?? '');
+    final index = _connectorIndexKey(workspaceId, connectorId);
+    _scopeIndex.putIfAbsent(index, () => <String>{}).add(skillId ?? '');
   }
 
   @override
@@ -187,10 +235,10 @@ final class MemoryApiConnectorCredentialStore
     String? skillId,
   }) async {
     _values.remove(_key(workspaceId, connectorId, skillId));
-    final indexKey = _connectorIndexKey(workspaceId, connectorId);
-    final scopes = _scopeIndex[indexKey];
+    final index = _connectorIndexKey(workspaceId, connectorId);
+    final scopes = _scopeIndex[index];
     scopes?.remove(skillId ?? '');
-    if (scopes?.isEmpty == true) _scopeIndex.remove(indexKey);
+    if (scopes?.isEmpty == true) _scopeIndex.remove(index);
   }
 
   @override
@@ -198,179 +246,13 @@ final class MemoryApiConnectorCredentialStore
     required String workspaceId,
     required String connectorId,
   }) async {
-    final indexKey = _connectorIndexKey(workspaceId, connectorId);
-    final scopes = _scopeIndex.remove(indexKey) ?? <String>{};
+    final index = _connectorIndexKey(workspaceId, connectorId);
+    final scopes = _scopeIndex.remove(index) ?? <String>{};
     for (final scope in scopes) {
-      _values.remove(_key(
-        workspaceId,
-        connectorId,
-        scope.isEmpty ? null : scope,
-      ));
+      _values.remove(
+        _key(workspaceId, connectorId, scope.isEmpty ? null : scope),
+      );
     }
-  }
-
-  @override
-  Future<bool> has({
-    required String workspaceId,
-    required String connectorId,
-    String? skillId,
-  }) async =>
-      _values.containsKey(_key(workspaceId, connectorId, skillId));
-}
-
-void _validateScope(
-  String workspaceId,
-  String connectorId,
-  String? skillId,
-) {
-  if (workspaceId.isEmpty ||
-      workspaceId.length > 128 ||
-      workspaceId.codeUnits.any((unit) => unit < 0x20 || unit == 0x7f) ||
-      !RegExp(r'^[a-z0-9][a-z0-9._-]{0,63}$').hasMatch(connectorId) ||
-      (skillId != null &&
-          (skillId.isEmpty ||
-              skillId.length > 128 ||
-              !RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$')
-                  .hasMatch(skillId)))) {
-    throw const FormatException('api_connector_credential_scope_invalid');
-  }
-}
-).hasMatch(scope),
-    )) {
-      throw const FormatException('api_connector_credential_index_invalid');
-    }
-    return scopes;
-  }
-
-  Future<void> _rememberScope(
-    String workspaceId,
-    String connectorId,
-    String? skillId,
-  ) async {
-    final scopes = await _readScopes(workspaceId, connectorId);
-    scopes.add(skillId ?? '');
-    if (scopes.length > 256) {
-      throw const FormatException('api_connector_credential_scope_limit');
-    }
-    final sorted = scopes.toList()..sort();
-    await _storage.write(
-      key: _indexKey(workspaceId, connectorId),
-      value: jsonEncode(sorted),
-    );
-  }
-
-  Future<void> _forgetScope(
-    String workspaceId,
-    String connectorId,
-    String? skillId,
-  ) async {
-    final scopes = await _readScopes(workspaceId, connectorId);
-    if (!scopes.remove(skillId ?? '')) return;
-    final key = _indexKey(workspaceId, connectorId);
-    if (scopes.isEmpty) {
-      await _storage.delete(key: key);
-    } else {
-      final sorted = scopes.toList()..sort();
-      await _storage.write(key: key, value: jsonEncode(sorted));
-    }
-  }
-
-  String _key(String workspaceId, String connectorId, String? skillId) {
-    _validateScope(workspaceId, connectorId, skillId);
-    final digest = sha256.convert(
-      utf8.encode(jsonEncode([workspaceId, connectorId, skillId])),
-    ).toString();
-    return 'kelivo.api_connector.v1.' + digest;
-  }
-
-  @override
-  Future<String?> read({
-    required String workspaceId,
-    required String connectorId,
-    String? skillId,
-  }) => _storage.read(key: _key(workspaceId, connectorId, skillId));
-
-  @override
-  Future<void> write({
-    required String workspaceId,
-    required String connectorId,
-    String? skillId,
-    required String credential,
-  }) async {
-    final value = credential.trim();
-    if (value.isEmpty ||
-        value.length > 4096 ||
-        value.codeUnits.any((unit) => unit < 0x20 || unit == 0x7f)) {
-      throw const FormatException('api_connector_credential_invalid');
-    }
-    await _storage.write(
-      key: _key(workspaceId, connectorId, skillId),
-      value: value,
-    );
-  }
-
-  @override
-  Future<void> clear({
-    required String workspaceId,
-    required String connectorId,
-    String? skillId,
-  }) => _storage.delete(key: _key(workspaceId, connectorId, skillId));
-
-  @override
-  Future<bool> has({
-    required String workspaceId,
-    required String connectorId,
-    String? skillId,
-  }) async =>
-      (await read(
-        workspaceId: workspaceId,
-        connectorId: connectorId,
-        skillId: skillId,
-      ))?.isNotEmpty ==
-      true;
-}
-
-/// In-memory implementation used by unit tests; never selected at runtime.
-final class MemoryApiConnectorCredentialStore
-    implements ApiConnectorCredentialStore {
-  final Map<String, String> _values = <String, String>{};
-
-  String _key(String workspaceId, String connectorId, String? skillId) {
-    _validateScope(workspaceId, connectorId, skillId);
-    return jsonEncode([workspaceId, connectorId, skillId]);
-  }
-
-  @override
-  Future<String?> read({
-    required String workspaceId,
-    required String connectorId,
-    String? skillId,
-  }) async =>
-      _values[_key(workspaceId, connectorId, skillId)];
-
-  @override
-  Future<void> write({
-    required String workspaceId,
-    required String connectorId,
-    String? skillId,
-    required String credential,
-  }) async {
-    final value = credential.trim();
-    if (value.isEmpty ||
-        value.length > 4096 ||
-        value.codeUnits.any((unit) => unit < 0x20 || unit == 0x7f)) {
-      throw const FormatException('api_connector_credential_invalid');
-    }
-    _values[_key(workspaceId, connectorId, skillId)] = value;
-  }
-
-  @override
-  Future<void> clear({
-    required String workspaceId,
-    required String connectorId,
-    String? skillId,
-  }) async {
-    _values.remove(_key(workspaceId, connectorId, skillId));
   }
 
   @override
