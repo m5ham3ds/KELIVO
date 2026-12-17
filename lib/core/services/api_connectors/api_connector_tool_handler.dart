@@ -52,32 +52,32 @@ final class ApiConnectorToolHandler {
     try {
       switch (action) {
         case 'list':
-          return _list();
+          return await _list();
         case 'inspect':
-          return _inspect(
+          return await _inspect(
             _requiredString(arguments, 'connector_id', maxLength: 64),
           );
         case 'credential_status':
-          return _credentialStatus(
+          return await _credentialStatus(
             _requiredString(arguments, 'connector_id', maxLength: 64),
           );
         case 'install':
         case 'update':
-          return _installOrUpdate(arguments, update: action == 'update');
+          return await _installOrUpdate(arguments, update: action == 'update');
         case 'enable':
-          return _enable(
+          return await _enable(
             _requiredString(arguments, 'connector_id', maxLength: 64),
           );
         case 'disable':
-          return _disable(
+          return await _disable(
             _requiredString(arguments, 'connector_id', maxLength: 64),
           );
         case 'remove':
-          return _remove(
+          return await _remove(
             _requiredString(arguments, 'connector_id', maxLength: 64),
           );
         case 'execute':
-          return _execute(arguments);
+          return await _execute(arguments);
         default:
           return <String, Object?>{
             'ok': false,
