@@ -116,6 +116,14 @@ class _LocalToolsTab extends StatelessWidget {
         icon: Lucide.FileText,
       ),
       (
+        id: 'api_connectors',
+        title: isArabic ? 'موصلات API' : 'API connectors',
+        subtitle: isArabic
+            ? 'موصلات REST/API التصريحية في مساحة العمل'
+            : 'Declarative REST/API connectors in the workspace',
+        icon: Lucide.Globe,
+      ),
+      (
         id: 'mcp',
         title: isArabic ? 'خوادم MCP' : 'MCP servers',
         subtitle: isArabic ? 'الأدوات المتصلة عبر خوادم MCP' : 'Tools provided by connected MCP servers',

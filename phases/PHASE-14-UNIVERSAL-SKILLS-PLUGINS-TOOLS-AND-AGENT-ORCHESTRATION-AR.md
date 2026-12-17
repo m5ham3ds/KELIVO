@@ -1,6 +1,6 @@
 # PHASE 14 — Universal Skills, Plugins, Tools & Agent Orchestration
 
-**الحالة المرجعية — 16 ديسمبر 2026 بعد CI #312:** Phase 14A–14D مقبولة عبر CI #162/#164/#199/#204، وPhase 14E مقبولة عبر CI #233، وPhase 14F مغلقة بعد CI #309. اجتازت الشريحة 14G.1 جميع بوابات CI #312، بما فيها Flutter Analyze واختبارات الموصلات وAndroid JVM/Robolectric وPhase 13P Emulator وبناء ورفع APK ARM64. الشريحة 14G.2 أُضيفت بعد ذلك لتوصيل موصلات API بسجل Extension ودورة lifecycle والتحقق من digest بعد الموافقة، وتنتظر تحقق CI مستقل. [CI #312](https://github.com/m5ham3ds/KELIVO/actions/runs/49181116493).
+**الحالة المرجعية — 17 ديسمبر 2026 بعد CI #314:** Phase 14A–14D مقبولة عبر CI #162/#164/#199/#204، وPhase 14E مقبولة عبر CI #233، وPhase 14F مغلقة بعد CI #309. الشريحة 14G.1 مقبولة عبر CI #312، و14G.2 مقبولة عبر CI #314 بما فيها Extension Registry lifecycle وبصمة ملف Manifest الفعلية والتحقق بعد الموافقة وAndroid JVM/Robolectric وEmulator وبناء APK ARM64 ورفعه. الشريحة 14G.3 تضيف Tool Registry/Parent Gateway integration وتنتظر CI مستقل. [CI #314](https://github.com/m5ham3ds/KELIVO/actions/runs/49667261522).
 **خط الأساس:** 9abb9dcc40881b005902265fdbd86d93248cb906 — KELIVO 1.3.4+84، Flutter 3.47.6، Android ARM64.
 **المبدأ:** تطوير الأنظمة القائمة وإضافة adapters مستقلة؛ لا استبدال النواة ولا إدخال Runtime إلزامي غير مناسب لـAndroid.
 
@@ -177,7 +177,7 @@
 
 ### PHASE 14G — Generic HTTP/API Connectors & Skill Workflows
 
-**الحالة: نشطة — 14G.1 مقبولة عبر CI #312؛ 14G.2 قيد التحقق.** لا تبدأ هذه المرحلة من الصفر؛ تعيد استخدام Video Provider REST adapter وWorkspace secure credential storage وSkill Composition DAG وAgent Artifact Ledger. أُضيف الأساس التصريحي في 14G.1، وتضيف 14G.2 دورة Registry وبصمة Manifest محسوبة من الملف الفعلي والتحقق بعد الموافقة قبل فتح اتصال HTTP.
+**الحالة: نشطة — 14G.1 مقبولة عبر CI #312، و14G.2 مقبولة عبر CI #314؛ 14G.3 قيد التحقق.** لا تبدأ هذه المرحلة من الصفر؛ تعيد استخدام Video Provider REST adapter وWorkspace secure credential storage وSkill Composition DAG وAgent Artifact Ledger.
 
 #### الشريحة 14G.1 — Declarative REST foundation
 
@@ -198,6 +198,16 @@
 - Credential store يضيف فهرس scopes opaque يسمح بمسح بيانات اعتماد Workspace وكل Skill المرتبطة بموصل محدد عند إزالته، دون مسح بيانات موصل آخر.
 - اختبارات lifecycle وtampered manifest وcredential cleanup وmutation-during-approval مربوطة بخطوة CI مستقلة. **هذه الشريحة لا تُعلن مقبولة قبل نجاح ذلك CI.**
 - لم يُنفذ بعد تسجيل الموصل كأداة production في Tool Registry، ولم تُربط موافقة Runtime بواجهة المحادثة الفعلية؛ لا يُدّعى وجود تكامل إنتاجي قبل ذلك.
+
+#### الشريحة 14G.3 — Tool Registry / Parent Gateway integration
+
+- `api_connector` أداة موحدة في Tool Registry ضمن Toolset مستقل `api_connectors` يظهر في إعدادات Toolsets للمساعد، ولا تظهر دون Workspace فعلي وخارج `skillsOnly`.
+- الاسم محجوز ضمن `BuiltInToolNames` لمنع collisions مع MCP، وتبقى كل calls داخل turn-scoped Tool Registry session ثم Parent Gateway/ToolHandler الحالي.
+- Agent/subagent لا يستطيع توسيع صلاحيات الأب؛ اختبار الجلسة المقيدة يمنع استدعاء الأداة ما لم تكن مفوضة ضمن allowlist.
+- install/update/enable/disable/remove وHTTP operation تتطلب `ToolCallPermission.authorize(requireManualApproval: true)`; وضع Full Access لا يتجاوزها.
+- approval preview لا يشمل manifest YAML ولا request input ولا secret أو Authorization header؛ يعرض metadata الآمنة فقط.
+- Credential entry/management UI وOAuth token lifecycle ما زالا غير منفذين؛ لا تُقبل بيانات الأسرار عبر tool arguments.
+- بوابة مستقلة `phase14g_api_connector_tool_registry_tests` تفحص Toolset exposure وParent delegation وmanual approval. الشريحة لا تُقبل قبل CI #315 الكامل.
 
 #### ما لم يكتمل بعد في 14G
 

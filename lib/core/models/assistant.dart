@@ -23,6 +23,7 @@ class Assistant {
     'memory',
     'local',
     'workspace',
+    'api_connectors',
     'mcp',
     'video',
   ];

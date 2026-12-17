@@ -1,6 +1,6 @@
 # KELIVO — فهرس المراحل والحالة
 
-الحالة المرجعية على `main` بعد قبول Phase 14F في CI #309 هي **Phase 14G — Generic HTTP/API Connectors & Skill Workflows**. يبدأ التنفيذ بالشريحة 14G.1: Manifest REST تصريحي، تخزين أسرار مفصول حسب Workspace/Connector/Skill، وHTTP transport يثبت الاتصال بعنوان DNS العام الذي تم التحقق منه. لا تُعلن 14G مقبولة قبل اجتياز بواباتها الكاملة.
+الحالة المرجعية على `main` بعد CI #314 هي **Phase 14G — Generic HTTP/API Connectors & Skill Workflows**: 14G.1 و14G.2 مقبولتان؛ و14G.3 (Tool Registry/Parent Gateway) قيد التحقق عبر CI #315. الأداة تظهر كـToolset مستقل في إعدادات المساعد، وتتطلب موافقة يدوية لكل تغيير Lifecycle ولكل HTTP request حتى في Full Access.
 
 ## أحدث تحقق ناجح — CI #309، 12 ديسمبر 2026
 
@@ -186,7 +186,7 @@
 - **Phase 14A–14D:** مقبولة عبر CI #162 و#164 و#199 و#204.
 - **Phase 14E:** مقبولة بالكامل عبر CI #233.
 - **Phase 14F:** مقبولة ومغلقة بعد CI #309؛ Hook Command وParent permission scope وAgent/Tool Registry اجتازت بواباتها.
-- **Phase 14G:** نشطة؛ 14G.1 مقبولة عبر CI #312. الشريحة 14G.2 تضيف Extension Registry lifecycle وبصمة Manifest من الملف الفعلي والتحقق بعد الموافقة، وتنتظر CI الخاص بها. Tool Registry/Parent Gateway وواجهة الموافقة وWorkflow executor ما زالت لاحقة.
+- **Phase 14G:** نشطة؛ 14G.1 مقبولة #312 و14G.2 مقبولة #314. الشريحة 14G.3 تضيف أداة API Connector في Tool Registry وParent Gateway وموافقة يدوية لا يتجاوزها Full Access، وتنتظر CI #315. Credential UI وOAuth وWorkflow executor ما زالت لاحقة.
 - **Phase 14H:** لم تبدأ.
 
 لا يساوي نجاح بناء APK إغلاق قبول جميع المراحل، ولا يحل مانع تحديث APK بسبب اختلاف شهادة التوقيع.
@@ -198,8 +198,9 @@
 - 14F مغلقة بعد CI #309.
 - 14G.1 مقبولة عبر CI #312: Manifest REST محدود، credentials scoped، DNS-pinned HTTP transport، رفض redirects، manual approval، typed input/output، GET-only retry وcancellation.
 - CI #312 اجتاز Flutter Analyze، الاختبارات المركزة، Android JVM/Robolectric، Emulator وAPK ARM64. APK حجمه 42,072,375 bytes وبصمة SHA-256 هي `6f31c68ee41b3d866d45f8ae7e3b3b81b6ca33d45ef6cccd3dbc9157d9e15088`.
-- 14G.2: خدمة Registry lifecycle تحفظ Manifest داخل Workspace، تحسب digest من الملف الفعلي، تتحقق من الحالة والبصمة بعد الموافقة، وتمسح credentials لكل Workspace/Skill عند إزالة الموصل. بوابة CI المستقلة لهذه الشريحة قيد التحقق.
-- Tool Registry/Parent Gateway والربط بواجهة الموافقة الفعلية، OAuth refresh، وWorkflow DAG executor مع Artifact handoff/resume ما زالت لاحقة.
+- 14G.2 مقبولة عبر CI #314: خدمة Registry lifecycle تحفظ Manifest داخل Workspace وتحسب digest من الملف الفعلي وتعيد التحقق بعد الموافقة وتمسح credentials عند الإزالة. APK ARM64: 42,072,375 bytes؛ SHA-256 `145375ca64f54c43aa6784df68615dca49997d529a36dfdeee15040851877221`.
+- 14G.3 قيد التحقق: `api_connector` داخل Tool Registry/Parent Gateway، Toolset مستقل، رفض الوصول دون Workspace، manual approval لكل تغييرات lifecycle وHTTP حتى عند Full Access، واختبار parent delegated allowlist. بوابة CI #315 مستقلة.
+- Credential provisioning UI وOAuth refresh وWorkflow DAG executor مع Artifact handoff/resume ما زالت لاحقة.
 
 
 ## حالة الفروع
@@ -366,7 +367,7 @@
 | 14D | PHASE-14D-SKILL-OWNED-MCP-LIFECYCLE-ACCEPTANCE-AR.md | مقبولة CI #204 |
 | 14E | PHASE-14E-IMPLEMENTATION-STATUS-AR.md | مقبولة بالكامل عبر CI #233 |
 | 14F | PHASE-14F-AGENTS-COMMANDS-HOOKS-IMPLEMENTATION-STATUS-AR.md | مقبولة ومغلقة عبر CI #309 |
-| 14G | PHASE-14G-IMPLEMENTATION-STATUS-AR.md | نشطة؛ 14G.1 مقبولة #312، و14G.2 قيد التحقق؛ Tool Registry/Workflow لاحقاً |
+| 14G | PHASE-14G-IMPLEMENTATION-STATUS-AR.md | نشطة؛ 14G.1/14G.2 مقبولتان #312/#314، و14G.3 قيد التحقق؛ Credential UI/Workflow لاحقاً |
 | 14H | الخطة المعمارية Phase 14 | لم تبدأ |
 | Reel Studio | REEL-STUDIO-GAP-ANALYSIS-AR.md | Orchestrator والإنتاج المتزامن العام لا يزالان غير مكتملين |
 

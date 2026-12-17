@@ -2,6 +2,7 @@ import '../../../core/services/memory/memory_tools.dart';
 import '../../../core/services/search/search_tool_service.dart';
 import '../../../core/services/search/web_fetch_tool_service.dart';
 import '../../../core/services/workspace/workspace_tools_service.dart';
+import '../../../core/services/api_connectors/api_connector_tool_catalog.dart';
 import '../../../core/services/extensions/extension_command_tools.dart';
 import '../../../core/services/extensions/agent_execution_tools.dart';
 import '../../../core/services/extensions/skill_composition_tools.dart';
@@ -23,6 +24,7 @@ import 'local_tools_service.dart';
 abstract final class BuiltInToolNames {
   static Set<String> get all => {
     SearchToolService.toolName,
+    ApiConnectorToolCatalog.toolName,
     WebFetchToolService.toolName,
     'builtin_search',
     'read_chat_image',

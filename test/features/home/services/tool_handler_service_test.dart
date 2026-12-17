@@ -9,6 +9,12 @@ import 'package:Kelivo/core/models/conversation_mcp_settings.dart';
 import 'package:Kelivo/core/models/conversation.dart';
 import 'package:Kelivo/core/models/toolset_binding.dart';
 import 'package:Kelivo/core/models/tool_permission_mode.dart';
+import 'package:Kelivo/core/models/workspace.dart';
+import 'package:Kelivo/core/models/workspace_binding.dart';
+import 'package:Kelivo/core/services/api_connectors/api_connector_tool_catalog.dart';
+import 'package:Kelivo/core/services/tools/tool_registry.dart';
+import 'package:Kelivo/core/services/workspace/workspace_paths.dart';
+import 'package:Kelivo/core/services/workspace/workspace_tool_context.dart';
 import 'package:Kelivo/core/models/image_context.dart';
 import 'package:Kelivo/core/services/api/request_image_context.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
@@ -508,6 +514,119 @@ void main() {
         ),
       );
       expect(exposedNames, isNot(contains(SearchToolService.toolName)));
+      expect(exposedNames, isNot(contains(ApiConnectorToolCatalog.toolName)));
+    });
+
+    testWidgets('API connectors register as a Workspace-scoped Toolset and respect child allow-lists', (
+      tester,
+    ) async {
+      final assistants = AssistantProvider(
+        preferences: createBusinessTestPreferences(),
+      );
+      final mcpProvider = McpProvider(
+        preferences: createBusinessTestPreferences(),
+      );
+      final toolSvc = McpToolService();
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      addTearDown(assistants.dispose);
+      addTearDown(mcpProvider.dispose);
+      addTearDown(toolSvc.dispose);
+      addTearDown(settings.dispose);
+
+      await assistants.loaded;
+      await settings.loaded;
+      final assistantId = await assistants.addAssistant(
+        name: 'API Connector Toolset',
+      );
+      await assistants.updateAssistant(
+        assistants.getById(assistantId)!.copyWith(
+          searchEnabled: true,
+          toolsetIds: const <String>['search', 'api_connectors'],
+        ),
+      );
+      final chat = _PermissionChat(
+        Conversation(
+          id: 'conv-api-connectors',
+          title: 'API Connector scope',
+          assistantId: assistantId,
+        ),
+      );
+      addTearDown(chat.dispose);
+      final root = await Directory.systemTemp.createTemp(
+        'kelivo-api-connector-toolset-',
+      );
+      addTearDown(() async {
+        if (await root.exists()) await root.delete(recursive: true);
+      });
+      final now = DateTime.now().toUtc();
+      final workspace = Workspace(
+        id: 'workspace-api',
+        name: 'API Workspace',
+        kind: WorkspaceKind.managed,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final workspaceContext = WorkspaceToolContext(
+        workspace: workspace,
+        binding: const WorkspaceBinding(),
+        paths: WorkspacePaths.native(
+          workspaceHostRoot: root.path,
+          sessionHostDir: '${root.path}/session',
+          skillsHostDir: '${root.path}/skills',
+        ),
+        sessionDir: Directory('${root.path}/session'),
+        outputsDir: Directory('${root.path}/session/outputs'),
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<ChatService>.value(value: chat),
+            ChangeNotifierProvider<AssistantProvider>.value(value: assistants),
+            ChangeNotifierProvider<McpProvider>.value(value: mcpProvider),
+            ChangeNotifierProvider<McpToolService>.value(value: toolSvc),
+          ],
+          child: const SizedBox.shrink(),
+        ),
+      );
+
+      final service = ToolHandlerService(
+        contextProvider: tester.element(find.byType(SizedBox)),
+      );
+      final session = service.buildToolRegistrySession(
+        settings,
+        assistants.getById(assistantId),
+        'openai',
+        'gpt',
+        false,
+        isToolModel: (providerKey, modelId) => true,
+        workspaceContext: workspaceContext,
+        conversationId: 'conv-api-connectors',
+      );
+
+      expect(session.selectedToolsets, contains('api_connectors'));
+      expect(session.executableToolNames, contains(ApiConnectorToolCatalog.toolName));
+      final childSession = session.createRestrictedSession(
+        allowedToolNames: const <String>[SearchToolService.toolName],
+      );
+      var delegated = false;
+      final childGateway = ToolRegistryCallGateway(
+        session: childSession,
+        expectedAdapterSnapshot: childSession.adapterSnapshot,
+        delegate: (_, __, {toolCallId}) async {
+          delegated = true;
+          return 'unexpected';
+        },
+      );
+      await expectLater(
+        childGateway.call(
+          ApiConnectorToolCatalog.toolName,
+          const <String, dynamic>{'action': 'list'},
+          toolCallId: 'child-api-connector-call',
+        ),
+        throwsA(isA<ToolRegistryException>()),
+      );
+      expect(delegated, isFalse);
     });
   });
 

@@ -31,6 +31,9 @@ import '../../../core/providers/workspace_provider.dart';
 import '../../../core/services/api/builtin_tools.dart' as native_tools;
 import '../../../core/services/api/chat_api_service.dart';
 import '../../../core/services/api/tool_call_cancellation.dart';
+import '../../../core/services/api_connectors/api_connector_runtime.dart';
+import '../../../core/services/api_connectors/api_connector_tool_catalog.dart';
+import '../../../core/services/api_connectors/api_connector_tool_handler.dart';
 import '../../../core/services/api/json_schema_utils.dart';
 import '../../../core/services/api/request_image_context.dart';
 import '../../../core/services/browser/browser_tools_service.dart';
@@ -494,6 +497,11 @@ class ToolHandlerService {
       );
       toolDefs.addAll(workspaceToolDefinitions);
     }
+    if (supportsTools &&
+        workspaceContext != null &&
+        !workspaceContext.skillsOnly) {
+      toolDefs.add(ApiConnectorToolCatalog.definition);
+    }
 
     final overrides = settings.toolSchemaOverrides;
     final resolvedDefinitions = overrides.isEmpty
@@ -529,7 +537,10 @@ class ToolHandlerService {
       final name = toolNameOf(definition);
       if (name == null) continue;
       final group = builtInGroups[name];
-      if (mcpToolNames.contains(name)) {
+      if (name == ApiConnectorToolCatalog.toolName) {
+        namespaceByToolName[name] = 'kelivo.api_connectors';
+        toolsetByToolName[name] = ApiConnectorToolCatalog.toolsetId;
+      } else if (mcpToolNames.contains(name)) {
         namespaceByToolName[name] = 'mcp';
         toolsetByToolName[name] = 'mcp';
       } else if (workspaceToolNames.contains(name) ||
@@ -553,7 +564,7 @@ class ToolHandlerService {
     // after provider translation and schema overrides. Assistant selection is
     // an additional allow-list; it does not replace the existing capability,
     // workspace, Skill, MCP, or approval gates.
-    const sourceToolsets = <ToolsetDescriptor>[
+    final sourceToolsets = <ToolsetDescriptor>[
       ToolsetDescriptor(
         id: 'search',
         title: 'Search',
@@ -591,6 +602,18 @@ class ToolHandlerService {
         enabledByDefault: true,
       ),
     ];
+    if (workspaceContext != null && !workspaceContext.skillsOnly) {
+      sourceToolsets.add(
+        const ToolsetDescriptor(
+          id: ApiConnectorToolCatalog.toolsetId,
+          title: 'API connectors',
+          description:
+              'Declarative Workspace API connectors. Every state-changing '
+              'action and HTTP operation requires explicit manual approval.',
+          enabledByDefault: true,
+        ),
+      );
+    }
 
     // Freeze one validated registry snapshot after the existing provider-
     // specific schema translation and schema overrides. Execution remains on
@@ -1090,6 +1113,41 @@ class ToolHandlerService {
       final permission = permissionFor(name, toolCallId);
       Future<Object?> execute() async {
         try {
+          if (name == ApiConnectorToolCatalog.toolName) {
+            final activeWorkspace = workspaceContext;
+            if (activeWorkspace == null || activeWorkspace.skillsOnly) {
+              return _toolError(
+                error: 'api_connector_workspace_unavailable',
+                message:
+                    'API connectors require an active, non-skills-only Workspace.',
+                tool: name,
+              );
+            }
+            permission.check();
+            final activeCancellation = ToolCallCancellation.current;
+            final connectorHandler = ApiConnectorToolHandler(
+              registry: contextProvider.read<ExtensionRegistryRepository>(),
+              workspaceContext: activeWorkspace,
+              cancellation: activeCancellation == null
+                  ? null
+                  : ApiConnectorCancellation(
+                      isCancelled: activeCancellation.isCancelled,
+                      cancelled: activeCancellation.cancelled,
+                    ),
+              authorize: (safePreview) async {
+                await permission.authorize(
+                  needed: true,
+                  requireManualApproval: true,
+                  arguments: Map<String, dynamic>.from(safePreview),
+                );
+                permission.check();
+              },
+            );
+            return ClientToolResult(
+              jsonEncode(await connectorHandler.handle(args)),
+            );
+          }
+
           if (name == AgentExecutionToolNames.list) {
             final extensionRegistry =
                 contextProvider.read<ExtensionRegistryRepository>();
